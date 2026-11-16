@@ -33,3 +33,13 @@ class UserRepository:
             self.session.rollback()
             raise
         return user
+
+    def update_nickname(self, user: User, nickname: str) -> User:
+        user.nickname = nickname
+        try:
+            self.session.commit()
+            self.session.refresh(user)
+        except SQLAlchemyError:
+            self.session.rollback()
+            raise
+        return user

@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Depends, Response, status
 
 from app.api.dependencies import AuthServiceDependency, CurrentUserDependency
-from app.schemas.auth import LoginRequest, RegisterRequest, TokenResponse, UserResponse
+from app.schemas.auth import LoginRequest, ProfileUpdateRequest, RegisterRequest, TokenResponse, UserResponse
 
 
 def prevent_caching(response: Response) -> None:
@@ -24,3 +24,12 @@ def login(request: LoginRequest, service: AuthServiceDependency) -> TokenRespons
 @router.get("/me", response_model=UserResponse)
 def current_user(user: CurrentUserDependency):
     return user
+
+
+@router.patch("/me", response_model=UserResponse)
+def update_current_user(
+    request: ProfileUpdateRequest,
+    user: CurrentUserDependency,
+    service: AuthServiceDependency,
+):
+    return service.update_profile(user, request)

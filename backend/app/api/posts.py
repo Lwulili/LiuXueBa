@@ -1,0 +1,100 @@
+from typing import Annotated
+from uuid import UUID
+
+from fastapi import APIRouter, HTTPException, Query, status
+
+from app.api.dependencies import CurrentUserDependency, SessionDependency
+from app.models.post import Post
+from app.repositories.interactions import InteractionRepository
+from app.repositories.posts import PostRepository
+from app.schemas.interactions import InteractionState, InteractionSummary
+from app.schemas.posts import PostCreateRequest, PostResponse
+
+router = APIRouter(prefix="/posts", tags=["帖子"])
+
+
+def response(post: Post, likes: int = 0) -> PostResponse:
+    return PostResponse(
+        id=post.id,
+        title=post.title,
+        content=post.content,
+        category=post.category,
+        author_id=post.author_id,
+        author_nickname=post.author.nickname,
+        created_at=post.created_at,
+        likes=likes,
+    )
+
+
+@router.get("", response_model=list[PostResponse])
+def list_posts(
+    session: SessionDependency,
+    limit: Annotated[int, Query(ge=1, le=100)] = 50,
+    offset: Annotated[int, Query(ge=0)] = 0,
+) -> list[PostResponse]:
+    interaction = InteractionRepository(session)
+    return [response(post, interaction.like_count(post.id)) for post in PostRepository(session).list(limit=limit, offset=offset)]
+
+
+@router.get("/interactions", response_model=InteractionSummary)
+def interactions(user: CurrentUserDependency, session: SessionDependency) -> InteractionSummary:
+    liked, favorited = InteractionRepository(session).summary(user.id)
+    return InteractionSummary(liked_post_ids=liked, favorited_post_ids=favorited)
+
+
+@router.get("/{post_id}", response_model=PostResponse)
+def get_post(post_id: UUID, session: SessionDependency) -> PostResponse:
+    post = PostRepository(session).get(post_id)
+    if post is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="帖子不存在")
+    return response(post, InteractionRepository(session).like_count(post.id))
+
+
+def _require_post(post_id: UUID, session: SessionDependency) -> Post:
+    post = PostRepository(session).get(post_id)
+    if post is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="帖子不存在")
+    return post
+
+
+@router.post("/{post_id}/like", response_model=InteractionState)
+def toggle_like(post_id: UUID, user: CurrentUserDependency, session: SessionDependency) -> InteractionState:
+    _require_post(post_id, session)
+    repository = InteractionRepository(session)
+    liked = repository.toggle_like(post_id, user.id)
+    _, favorited_ids = repository.summary(user.id)
+    return InteractionState(
+        post_id=post_id,
+        liked=liked,
+        favorited=post_id in favorited_ids,
+        likes=repository.like_count(post_id),
+    )
+
+
+@router.post("/{post_id}/favorite", response_model=InteractionState)
+def toggle_favorite(post_id: UUID, user: CurrentUserDependency, session: SessionDependency) -> InteractionState:
+    _require_post(post_id, session)
+    repository = InteractionRepository(session)
+    favorited = repository.toggle_favorite(post_id, user.id)
+    liked, favorited_ids = repository.summary(user.id)
+    return InteractionState(
+        post_id=post_id,
+        liked=post_id in liked,
+        favorited=post_id in favorited_ids,
+        likes=repository.like_count(post_id),
+    )
+
+
+@router.post("", response_model=PostResponse, status_code=status.HTTP_201_CREATED)
+def create_post(
+    request: PostCreateRequest,
+    author: CurrentUserDependency,
+    session: SessionDependency,
+) -> PostResponse:
+    post = PostRepository(session).create(
+        author=author,
+        title=request.title,
+        content=request.content,
+        category=request.category,
+    )
+    return response(post, InteractionRepository(session).like_count(post.id))

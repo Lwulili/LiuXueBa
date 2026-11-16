@@ -10,7 +10,7 @@ enum class AuthField { USERNAME, EMAIL, PASSWORD, CONFIRM_PASSWORD }
 enum class AuthNotice {
     LOGIN_UNAVAILABLE, REGISTRATION_UNAVAILABLE, REGISTRATION_SUCCESS,
     INVALID_CREDENTIALS, ACCOUNT_EXISTS, INVALID_INPUT, NETWORK_ERROR,
-    LOCAL_NETWORK_PERMISSION_REQUIRED
+    LOCAL_NETWORK_PERMISSION_REQUIRED, SESSION_RESTORE_FAILED
 }
 
 data class LoginFormState(
@@ -61,5 +61,8 @@ data class AuthUiState(
     val login: LoginFormState = LoginFormState(),
     val registration: RegistrationFormState = RegistrationFormState(),
     val notice: AuthNotice? = null,
-    val isSubmitting: Boolean = false
+    val isSubmitting: Boolean = false,
+    val isRestoringSession: Boolean = false,
+    val isUpdatingProfile: Boolean = false,
+    val profileError: AuthFailure? = null
 )

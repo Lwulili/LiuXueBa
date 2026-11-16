@@ -24,6 +24,29 @@ class AuthViewModel(private val repository: AuthRepository) : ViewModel() {
     val currentUser: AuthUser? get() = session?.user
     private var submissionJob: Job? = null
     private var requestVersion = 0
+    private var restoreJob: Job? = null
+
+    fun restoreSession() {
+        if (session != null || restoreJob?.isActive == true) return
+        uiState = uiState.copy(isRestoringSession = true, notice = null)
+        restoreJob = viewModelScope.launch {
+            try {
+                session = repository.restoreSession()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: AuthException) {
+                uiState = uiState.copy(notice = when (error.reason) {
+                    AuthFailure.NETWORK -> AuthNotice.SESSION_RESTORE_FAILED
+                    AuthFailure.INVALID_CREDENTIALS -> null
+                    else -> AuthNotice.SESSION_RESTORE_FAILED
+                })
+            } catch (_: Exception) {
+                uiState = uiState.copy(notice = AuthNotice.SESSION_RESTORE_FAILED)
+            } finally {
+                uiState = uiState.copy(isRestoringSession = false)
+            }
+        }
+    }
 
     fun showLogin() {
         cancelSubmission()
@@ -124,8 +147,40 @@ class AuthViewModel(private val repository: AuthRepository) : ViewModel() {
     }
 
     fun logout() {
+        restoreJob?.cancel()
+        restoreJob = null
+        repository.logout()
         reset()
         session = null
+    }
+
+    fun retrySessionRestore() {
+        dismissNotice()
+        restoreSession()
+    }
+
+    fun updateNickname(nickname: String) {
+        if (uiState.isUpdatingProfile || session == null) return
+        uiState = uiState.copy(isUpdatingProfile = true, profileError = null)
+        viewModelScope.launch {
+            try {
+                val updated = repository.updateNickname(nickname)
+                val current = session
+                if (current != null) session = AuthSession(updated, current.accessToken, current.expiresInSeconds)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: AuthException) {
+                uiState = uiState.copy(profileError = error.reason)
+            } catch (_: Exception) {
+                uiState = uiState.copy(profileError = AuthFailure.SERVICE_UNAVAILABLE)
+            } finally {
+                uiState = uiState.copy(isUpdatingProfile = false)
+            }
+        }
+    }
+
+    fun clearProfileError() {
+        uiState = uiState.copy(profileError = null)
     }
 
     private fun updateLogin(update: LoginFormState.() -> LoginFormState) {
@@ -146,6 +201,9 @@ class AuthViewModel(private val repository: AuthRepository) : ViewModel() {
     }
 
     private fun <T> submit(page: AuthPage, operation: suspend () -> T, onSuccess: (T) -> Unit) {
+        restoreJob?.cancel()
+        restoreJob = null
+        uiState = uiState.copy(isRestoringSession = false)
         val version = ++requestVersion
         uiState = uiState.copy(isSubmitting = true)
         submissionJob = viewModelScope.launch {

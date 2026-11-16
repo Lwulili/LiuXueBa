@@ -21,24 +21,39 @@ import androidx.compose.foundation.lazy.items
 import com.example.liuxueba.ui.auth.AuthRoute
 import com.example.liuxueba.ui.auth.AuthViewModel
 import com.example.liuxueba.di.AppContainer
+import com.example.liuxueba.data.posts.PostsRepositoryException
+import com.example.liuxueba.domain.posts.CommunityPost
+import com.example.liuxueba.domain.posts.CommunityComment
+import com.example.liuxueba.domain.posts.PostsRepository
+import com.example.liuxueba.data.institution.InstitutionRepositoryException
+import com.example.liuxueba.domain.institution.InstitutionRepository
 import com.example.liuxueba.ui.profile.ProfilePage
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val authViewModel = ViewModelProvider(
-            this, AuthViewModel.factory(AppContainer.authRepository)
+            this, AuthViewModel.factory(AppContainer.authRepository(applicationContext))
         )[AuthViewModel::class.java]
+        val postsRepository = AppContainer.postsRepository(applicationContext)
+        val institutionRepository = AppContainer.institutionRepository()
+        authViewModel.restoreSession()
         setContent {
             LiuXueBaTheme {
-                MainScreen(authViewModel)
+                MainScreen(authViewModel, postsRepository, institutionRepository)
             }
         }
     }
 }
 
 @Composable
-fun MainScreen(authViewModel: AuthViewModel) {
+fun MainScreen(
+    authViewModel: AuthViewModel,
+    postsRepository: PostsRepository,
+    institutionRepository: InstitutionRepository
+) {
     var selectedTab by rememberSaveable { mutableIntStateOf(0) }
     var showAuthPage by rememberSaveable { mutableStateOf(false) }
 
@@ -70,12 +85,34 @@ fun MainScreen(authViewModel: AuthViewModel) {
                 .padding(innerPadding)
         ) {
             when (selectedTab) {
-                0 -> HomePage()
-                1 -> CommunityPage()
-                2 -> InstitutionPage()
+                0 -> HomePage(
+                    postsRepository = postsRepository,
+                    institutionRepository = institutionRepository,
+                    onOpenCommunity = { selectedTab = 1 },
+                    onOpenInstitutions = { selectedTab = 2 }
+                )
+                1 -> CommunityPage(
+                    postsRepository = postsRepository,
+                    isLoggedIn = authViewModel.currentUser != null,
+                    onRequireLogin = {
+                        authViewModel.reset()
+                        showAuthPage = true
+                    }
+                )
+                2 -> InstitutionPage(institutionRepository)
                 3 -> ProfilePage(
                     user = authViewModel.currentUser,
+                    isRestoringSession = authViewModel.uiState.isRestoringSession,
+                    isUpdatingProfile = authViewModel.uiState.isUpdatingProfile,
+                    profileError = authViewModel.uiState.profileError?.let { profileErrorMessage(it) },
                     onLogoutClick = authViewModel::logout,
+                    onUpdateNickname = authViewModel::updateNickname,
+                    onClearProfileError = authViewModel::clearProfileError,
+                    postsRepository = postsRepository,
+                    onRequireLogin = {
+                        authViewModel.reset()
+                        showAuthPage = true
+                    },
                     onLoginClick = {
                         authViewModel.reset()
                         showAuthPage = true
@@ -84,6 +121,13 @@ fun MainScreen(authViewModel: AuthViewModel) {
             }
         }
     }
+}
+
+private fun profileErrorMessage(error: com.example.liuxueba.domain.auth.AuthFailure): String = when (error) {
+    com.example.liuxueba.domain.auth.AuthFailure.INVALID_INPUT -> "昵称需要 2—20 个字符且不能包含空格"
+    com.example.liuxueba.domain.auth.AuthFailure.INVALID_CREDENTIALS -> "登录状态已失效，请重新登录"
+    com.example.liuxueba.domain.auth.AuthFailure.NETWORK -> "网络连接失败，请稍后重试"
+    else -> "资料保存失败，请稍后重试"
 }
 
 // 通用页面滚动布局
@@ -100,8 +144,38 @@ fun PageContainer(content: @Composable ColumnScope.() -> Unit) {
 
 // 首页
 @Composable
-fun HomePage() {
+fun HomePage(
+    postsRepository: PostsRepository? = null,
+    institutionRepository: InstitutionRepository? = null,
+    onOpenCommunity: () -> Unit = {},
+    onOpenInstitutions: () -> Unit = {}
+) {
     var keyword by remember { mutableStateOf("") }
+    var posts by remember { mutableStateOf<List<CommunityPost>>(emptyList()) }
+    var institutions by remember { mutableStateOf<List<com.example.liuxueba.domain.institution.Institution>>(emptyList()) }
+    var loadError by remember { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(postsRepository, institutionRepository) {
+        try {
+            posts = postsRepository?.listPosts().orEmpty()
+            institutions = institutionRepository?.listInstitutions().orEmpty()
+            loadError = null
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            loadError = "部分首页资料暂时无法加载"
+        }
+    }
+
+    val query = keyword.trim()
+    val matchingPosts = posts.filter { post ->
+        query.isNotEmpty() && (post.title.contains(query, true) || post.content.contains(query, true) || post.category.contains(query, true))
+    }
+    val matchingInstitutions = institutions.filter { university ->
+        query.isNotEmpty() && (university.name.contains(query, true) || university.nameCn.contains(query, true) ||
+                university.programs.any { it.name.contains(query, true) || it.nameCn.contains(query, true) })
+    }
+    val hotPosts = posts.sortedWith(compareByDescending<CommunityPost> { it.likes }.thenByDescending { it.createdAt }).take(3)
 
     PageContainer {
         Text(
@@ -145,6 +219,27 @@ fun HomePage() {
             singleLine = true
         )
 
+        loadError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+
+        if (query.isNotEmpty()) {
+            Spacer(Modifier.height(16.dp))
+            Text("搜索结果", style = MaterialTheme.typography.titleLarge)
+            Spacer(Modifier.height(8.dp))
+            matchingInstitutions.forEach { university ->
+                TextButton(onClick = onOpenInstitutions, modifier = Modifier.fillMaxWidth()) {
+                    Text("院校：${university.nameCn}  ${university.name}")
+                }
+            }
+            matchingPosts.forEach { post ->
+                TextButton(onClick = onOpenCommunity, modifier = Modifier.fillMaxWidth()) {
+                    Text("帖子：${post.title}")
+                }
+            }
+            if (matchingInstitutions.isEmpty() && matchingPosts.isEmpty()) {
+                Text("没有找到相关内容", color = MaterialTheme.colorScheme.secondary)
+            }
+        }
+
         Spacer(Modifier.height(24.dp))
 
         Text("快捷入口", style = MaterialTheme.typography.titleLarge)
@@ -152,8 +247,8 @@ fun HomePage() {
         Spacer(Modifier.height(12.dp))
 
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            QuickCard("英国院校", "查找大学", Modifier.weight(1f))
-            QuickCard("热门专业", "了解课程", Modifier.weight(1f))
+            QuickCard("英国院校", "查找大学", Modifier.weight(1f), onClick = onOpenInstitutions)
+            QuickCard("热门专业", "了解课程", Modifier.weight(1f), onClick = onOpenInstitutions)
         }
 
         Spacer(Modifier.height(24.dp))
@@ -162,69 +257,128 @@ fun HomePage() {
 
         Spacer(Modifier.height(12.dp))
 
-        PostCard(
-            "英国硕士申请应该如何准备？",
-            "分享申请时间规划、材料准备和选校经验。",
-            "申请经验"
-        )
-
-        Spacer(Modifier.height(12.dp))
-
-        PostCard(
-            "英国留学一年生活费需要多少？",
-            "聊聊伦敦和其他城市的生活成本。",
-            "留学生活"
-        )
-
-        Spacer(Modifier.height(12.dp))
-
-        PostCard(
-            "英国计算机专业如何选择院校？",
-            "一起讨论课程设置和专业方向。",
-            "院校专业"
-        )
+        if (hotPosts.isEmpty()) {
+            PostCard("英国硕士申请应该如何准备？", "分享申请时间规划、材料准备和选校经验。", "申请经验", onClick = onOpenCommunity)
+        } else {
+            hotPosts.forEach { post ->
+                PostCard(post.title, post.content, post.category, onClick = onOpenCommunity)
+                Spacer(Modifier.height(12.dp))
+            }
+        }
     }
 }
 
 // 社区页面
 @Composable
-fun CommunityPage() {
+fun CommunityPage(
+    postsRepository: PostsRepository,
+    isLoggedIn: Boolean = false,
+    onRequireLogin: () -> Unit = {}
+) {
 
     val categories = listOf(
         "全部", "申请经验", "留学生活", "选校讨论", "就业交流"
     )
 
-    val posts = remember {
-        mutableStateListOf(
-            CommunityPost(
-                1, "英国留学申请时间线分享",
-                "从准备材料到提交申请，分享我的申请规划和时间安排。",
-                "申请经验", 12
-            ),
-            CommunityPost(
-                2, "曼彻斯特大学的生活怎么样？",
-                "想了解当地住宿、交通、生活成本和学习环境。",
-                "留学生活", 8
-            ),
-            CommunityPost(
-                3, "英国硕士选校求建议",
-                "目前正在考虑几所英国大学，希望听听大家的建议。",
-                "选校讨论", 15
-            ),
-            CommunityPost(
-                4, "留学期间如何寻找实习？",
-                "想了解英国求职和实习的相关经验。",
-                "就业交流", 6
-            )
-        )
-    }
+    var posts by remember { mutableStateOf<List<CommunityPost>>(emptyList()) }
+    var isLoadingPosts by remember { mutableStateOf(true) }
+    var postsError by remember { mutableStateOf<String?>(null) }
+    var isPublishing by remember { mutableStateOf(false) }
+    var publishError by remember { mutableStateOf<String?>(null) }
 
     var selectedCategory by remember { mutableStateOf("全部") }
     var showCreateDialog by remember { mutableStateOf(false) }
     var selectedPost by remember { mutableStateOf<CommunityPost?>(null) }
 
     var likedPostIds by remember {
-        mutableStateOf(setOf<Int>())
+        mutableStateOf(setOf<String>())
+    }
+    var savedPostIds by remember {
+        mutableStateOf(setOf<String>())
+    }
+    var likeCounts by remember { mutableStateOf<Map<String, Int>>(emptyMap()) }
+    var interactionError by remember { mutableStateOf<String?>(null) }
+    var interactionInFlight by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var detailPost by remember { mutableStateOf<CommunityPost?>(null) }
+    var isLoadingDetail by remember { mutableStateOf(false) }
+    var detailError by remember { mutableStateOf<String?>(null) }
+    var comments by remember { mutableStateOf<List<CommunityComment>>(emptyList()) }
+    var isLoadingComments by remember { mutableStateOf(false) }
+    var commentsError by remember { mutableStateOf<String?>(null) }
+    var commentDraft by remember { mutableStateOf("") }
+    var isSendingComment by remember { mutableStateOf(false) }
+    var commentSendError by remember { mutableStateOf<String?>(null) }
+    var commentsLoadVersion by remember { mutableIntStateOf(0) }
+    val scope = rememberCoroutineScope()
+
+    val authorize: (() -> Unit) -> Unit = { action ->
+        if (isLoggedIn) action() else onRequireLogin()
+    }
+
+    suspend fun refreshPosts() {
+        isLoadingPosts = true
+        postsError = null
+        try {
+            posts = postsRepository.listPosts()
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            postsError = (error as? PostsRepositoryException)?.userMessage ?: "帖子列表加载失败，请稍后重试"
+        } finally {
+            isLoadingPosts = false
+        }
+    }
+
+    LaunchedEffect(postsRepository) {
+        refreshPosts()
+    }
+
+    LaunchedEffect(postsRepository, isLoggedIn) {
+        if (!isLoggedIn) {
+            likedPostIds = emptySet()
+            savedPostIds = emptySet()
+            return@LaunchedEffect
+        }
+        try {
+            val summary = postsRepository.interactionSummary()
+            likedPostIds = summary.likedPostIds
+            savedPostIds = summary.favoritedPostIds
+            interactionError = null
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            interactionError = (error as? PostsRepositoryException)?.userMessage ?: "点赞和收藏状态加载失败"
+        }
+    }
+
+    LaunchedEffect(postsRepository, selectedPost?.id) {
+        val postId = selectedPost?.id ?: return@LaunchedEffect
+        isLoadingDetail = true
+        detailError = null
+        try {
+            detailPost = postsRepository.getPost(postId)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            detailError = (error as? PostsRepositoryException)?.userMessage ?: "帖子详情加载失败"
+        } finally {
+            isLoadingDetail = false
+        }
+    }
+
+    LaunchedEffect(postsRepository, selectedPost?.id, commentsLoadVersion) {
+        val postId = selectedPost?.id ?: return@LaunchedEffect
+        isLoadingComments = true
+        commentsError = null
+        try {
+            comments = postsRepository.listComments(postId)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            commentsError = (error as? PostsRepositoryException)?.userMessage ?: "评论加载失败，请重试"
+        } finally {
+            isLoadingComments = false
+        }
     }
 
     val filteredPosts = posts.filter {
@@ -249,7 +403,7 @@ fun CommunityPage() {
         Spacer(Modifier.height(20.dp))
 
         Button(
-            onClick = { showCreateDialog = true },
+            onClick = { authorize { showCreateDialog = true } },
             modifier = Modifier.fillMaxWidth()
         ) {
             Text("＋ 发布帖子")
@@ -288,9 +442,22 @@ fun CommunityPage() {
 
         Spacer(Modifier.height(12.dp))
 
-        if (filteredPosts.isEmpty()) {
+        interactionError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+
+        if (isLoadingPosts && posts.isEmpty()) {
+            LinearProgressIndicator(Modifier.fillMaxWidth())
+        }
+
+        postsError?.let { message ->
+            Text(message, color = MaterialTheme.colorScheme.error)
+            TextButton(onClick = { scope.launch { refreshPosts() } }) {
+                Text("重新加载")
+            }
+        }
+
+        if (!isLoadingPosts && postsError == null && filteredPosts.isEmpty()) {
             Text(
-                "该分类暂时没有帖子，来发布第一篇吧！",
+                if (selectedCategory == "全部") "暂时还没有帖子，来发布第一篇吧！" else "该分类暂时没有帖子。",
                 color = MaterialTheme.colorScheme.secondary
             )
         }
@@ -300,8 +467,15 @@ fun CommunityPage() {
             CommunityPostCard(
                 post = post,
                 liked = post.id in likedPostIds,
+                likeCount = likeCounts[post.id] ?: post.likes,
                 onClick = {
                     selectedPost = post
+                    detailPost = post
+                    detailError = null
+                    comments = emptyList()
+                    commentDraft = ""
+                    commentsError = null
+                    commentSendError = null
                 }
             )
 
@@ -314,65 +488,125 @@ fun CommunityPage() {
         CreatePostDialog(
             onDismiss = {
                 showCreateDialog = false
+                publishError = null
             },
             onPublish = { title, content, category ->
-
-                val newId = (posts.maxOfOrNull { it.id } ?: 0) + 1
-
-                posts.add(
-                    0,
-                    CommunityPost(
-                        id = newId,
-                        title = title,
-                        content = content,
-                        category = category,
-                        likes = 0
-                    )
-                )
-
-                selectedCategory = "全部"
-                showCreateDialog = false
-            }
+                authorize {
+                    scope.launch {
+                        isPublishing = true
+                        publishError = null
+                        try {
+                            val createdPost = postsRepository.createPost(title, content, category)
+                            posts = listOf(createdPost) + posts
+                            refreshPosts()
+                            selectedCategory = "全部"
+                            showCreateDialog = false
+                        } catch (cancelled: CancellationException) {
+                            throw cancelled
+                        } catch (error: Exception) {
+                            publishError = (error as? PostsRepositoryException)?.userMessage ?: "帖子发布失败，请稍后重试"
+                        } finally {
+                            isPublishing = false
+                        }
+                    }
+                }
+            },
+            isPublishing = isPublishing,
+            errorMessage = publishError
         )
     }
 
     // 帖子详情弹窗
     selectedPost?.let { post ->
 
+        val activePost = detailPost?.takeIf { it.id == post.id } ?: post
         val liked = post.id in likedPostIds
+        val likeCount = likeCounts[post.id] ?: activePost.likes
 
         PostDetailDialog(
-            post = post,
+            post = activePost,
             liked = liked,
+            likeCount = likeCount,
+            saved = post.id in savedPostIds,
             onLike = {
-                likedPostIds =
-                    if (liked) {
-                        likedPostIds - post.id
-                    } else {
-                        likedPostIds + post.id
+                authorize { scope.launch {
+                    if (post.id in interactionInFlight) return@launch
+                    interactionInFlight = interactionInFlight + post.id
+                    try {
+                        val state = postsRepository.toggleLike(post.id)
+                        likedPostIds = if (state.liked) likedPostIds + post.id else likedPostIds - post.id
+                        likeCounts = likeCounts + (post.id to state.likes)
+                    } catch (cancelled: CancellationException) { throw cancelled }
+                    catch (error: Exception) { interactionError = (error as? PostsRepositoryException)?.userMessage ?: "点赞操作失败" }
+                    finally { interactionInFlight = interactionInFlight - post.id }
+                } }
+            },
+            onSave = {
+                authorize { scope.launch {
+                    if (post.id in interactionInFlight) return@launch
+                    interactionInFlight = interactionInFlight + post.id
+                    try {
+                        val state = postsRepository.toggleFavorite(post.id)
+                        savedPostIds = if (state.favorited) savedPostIds + post.id else savedPostIds - post.id
+                        likeCounts = likeCounts + (post.id to state.likes)
+                    } catch (cancelled: CancellationException) { throw cancelled }
+                    catch (error: Exception) { interactionError = (error as? PostsRepositoryException)?.userMessage ?: "收藏操作失败" }
+                    finally { interactionInFlight = interactionInFlight - post.id }
+                } }
+            },
+            isLoggedIn = isLoggedIn,
+            onRequireLogin = onRequireLogin,
+            isLoading = isLoadingDetail,
+            errorMessage = detailError,
+            comments = comments,
+            isLoadingComments = isLoadingComments,
+            commentsError = commentsError,
+            commentText = commentDraft,
+            onCommentTextChange = {
+                commentDraft = it
+                commentSendError = null
+            },
+            isSendingComment = isSendingComment,
+            commentSendError = commentSendError,
+            onRetryComments = { commentsLoadVersion++ },
+            onSendComment = { content ->
+                if (!isLoggedIn) {
+                    onRequireLogin()
+                } else if (content.isNotBlank() && !isSendingComment) {
+                    scope.launch {
+                        isSendingComment = true
+                        commentSendError = null
+                        try {
+                            val createdComment = postsRepository.createComment(post.id, content)
+                            if (selectedPost?.id == post.id) {
+                                comments = comments + createdComment
+                                commentDraft = ""
+                            }
+                        } catch (cancelled: CancellationException) {
+                            throw cancelled
+                        } catch (error: Exception) {
+                            commentSendError = (error as? PostsRepositoryException)?.userMessage
+                                ?: "评论发送失败，请稍后重试"
+                        } finally {
+                            isSendingComment = false
+                        }
                     }
+                }
             },
             onDismiss = {
                 selectedPost = null
+                detailPost = null
             }
         )
     }
 }
-
-// 帖子数据结构
-data class CommunityPost(
-    val id: Int,
-    val title: String,
-    val content: String,
-    val category: String,
-    val likes: Int
-)
 
 // 社区帖子卡片
 @Composable
 fun CommunityPostCard(
     post: CommunityPost,
     liked: Boolean,
+    likeCount: Int = post.likes,
     onClick: () -> Unit
 ) {
     Card(
@@ -408,7 +642,7 @@ fun CommunityPostCard(
             Spacer(Modifier.height(12.dp))
 
             Text(
-                "♥ ${post.likes + if (liked) 1 else 0}  ·  点击查看详情",
+                "♥ $likeCount  ·  点击查看详情",
                 color = MaterialTheme.colorScheme.secondary,
                 style = MaterialTheme.typography.bodySmall
             )
@@ -420,7 +654,9 @@ fun CommunityPostCard(
 @Composable
 fun CreatePostDialog(
     onDismiss: () -> Unit,
-    onPublish: (String, String, String) -> Unit
+    onPublish: (String, String, String) -> Unit,
+    isPublishing: Boolean = false,
+    errorMessage: String? = null
 ) {
     var title by remember { mutableStateOf("") }
     var content by remember { mutableStateOf("") }
@@ -449,6 +685,7 @@ fun CreatePostDialog(
                     label = { Text("帖子标题") },
                     placeholder = { Text("请输入帖子标题") },
                     modifier = Modifier.fillMaxWidth(),
+                    enabled = !isPublishing,
                     singleLine = true
                 )
 
@@ -460,6 +697,7 @@ fun CreatePostDialog(
                     label = { Text("帖子内容") },
                     placeholder = { Text("分享你的留学经历或问题...") },
                     modifier = Modifier.fillMaxWidth(),
+                    enabled = !isPublishing,
                     minLines = 4
                 )
 
@@ -476,15 +714,17 @@ fun CreatePostDialog(
                     FilterChip(
                         selected = category == item,
                         onClick = { category = item },
+                        enabled = !isPublishing,
                         label = { Text(item) }
                     )
                 }
+                errorMessage?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             }
         },
         confirmButton = {
             TextButton(
                 enabled = title.isNotBlank() &&
-                        content.isNotBlank(),
+                        content.isNotBlank() && !isPublishing,
                 onClick = {
                     onPublish(
                         title.trim(),
@@ -493,11 +733,11 @@ fun CreatePostDialog(
                     )
                 }
             ) {
-                Text("发布")
+                Text(if (isPublishing) "发布中…" else "发布")
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) {
+            TextButton(onClick = onDismiss, enabled = !isPublishing) {
                 Text("取消")
             }
         }
@@ -510,21 +750,25 @@ fun CreatePostDialog(
 fun PostDetailDialog(
     post: CommunityPost,
     liked: Boolean,
+    likeCount: Int = post.likes,
+    saved: Boolean,
     onLike: () -> Unit,
+    onSave: () -> Unit,
+    isLoggedIn: Boolean,
+    onRequireLogin: () -> Unit,
+    isLoading: Boolean,
+    errorMessage: String?,
+    comments: List<CommunityComment>,
+    isLoadingComments: Boolean,
+    commentsError: String?,
+    commentText: String,
+    onCommentTextChange: (String) -> Unit,
+    isSendingComment: Boolean,
+    commentSendError: String?,
+    onRetryComments: () -> Unit,
+    onSendComment: (String) -> Unit,
     onDismiss: () -> Unit
 ) {
-    // 当前帖子的评论
-    val comments = remember(post.id) {
-        mutableStateListOf(
-            "这篇分享很有帮助，谢谢！",
-            "想问一下申请材料需要提前多久准备？"
-        )
-    }
-
-    var commentText by remember {
-        mutableStateOf("")
-    }
-
     AlertDialog(
         onDismissRequest = onDismiss,
         title = {
@@ -552,11 +796,24 @@ fun PostDetailDialog(
                     style = MaterialTheme.typography.bodyLarge
                 )
 
+                Spacer(Modifier.height(8.dp))
+                Text("发布者：${post.authorNickname}", style = MaterialTheme.typography.bodySmall)
+                Text(post.createdAt, style = MaterialTheme.typography.bodySmall)
+
+                if (isLoading) {
+                    Spacer(Modifier.height(12.dp))
+                    LinearProgressIndicator(Modifier.fillMaxWidth())
+                }
+                errorMessage?.let { message ->
+                    Spacer(Modifier.height(8.dp))
+                    Text(message, color = MaterialTheme.colorScheme.error)
+                }
+
                 Spacer(Modifier.height(16.dp))
 
                 // 点赞
                 Text(
-                    "点赞数：${post.likes + if (liked) 1 else 0}"
+                    "点赞数：$likeCount"
                 )
 
                 Spacer(Modifier.height(8.dp))
@@ -565,6 +822,12 @@ fun PostDetailDialog(
                     Text(
                         if (liked) "取消点赞" else "♥ 点赞"
                     )
+                }
+
+                Spacer(Modifier.height(8.dp))
+
+                OutlinedButton(onClick = onSave) {
+                    Text(if (saved) "取消收藏" else "☆ 收藏")
                 }
 
                 HorizontalDivider(
@@ -579,13 +842,22 @@ fun PostDetailDialog(
 
                 Spacer(Modifier.height(12.dp))
 
-                if (comments.isEmpty()) {
+                if (isLoadingComments) {
+                    LinearProgressIndicator(Modifier.fillMaxWidth())
+                }
+
+                commentsError?.let { message ->
+                    Text(message, color = MaterialTheme.colorScheme.error)
+                    TextButton(onClick = onRetryComments) { Text("重新加载评论") }
+                }
+
+                if (!isLoadingComments && commentsError == null && comments.isEmpty()) {
                     Text(
                         "还没有评论，来发表第一条评论吧！",
                         color = MaterialTheme.colorScheme.secondary
                     )
                 } else {
-                    comments.forEachIndexed { index, comment ->
+                    comments.forEach { comment ->
 
                         Card(
                             modifier = Modifier
@@ -600,14 +872,14 @@ fun PostDetailDialog(
                                 modifier = Modifier.padding(12.dp)
                             ) {
                                 Text(
-                                    "用户 ${index + 1}",
+                                    comment.authorNickname,
                                     style = MaterialTheme.typography.labelMedium,
                                     color = MaterialTheme.colorScheme.primary
                                 )
 
                                 Spacer(Modifier.height(4.dp))
 
-                                Text(comment)
+                                Text(comment.content)
                             }
                         }
                     }
@@ -616,32 +888,38 @@ fun PostDetailDialog(
                 Spacer(Modifier.height(12.dp))
 
                 // 评论输入框
-                OutlinedTextField(
-                    value = commentText,
-                    onValueChange = { commentText = it },
-                    modifier = Modifier.fillMaxWidth(),
-                    label = { Text("发表评论") },
-                    placeholder = { Text("分享你的想法...") },
-                    minLines = 2,
-                    maxLines = 4
-                )
+                Box(Modifier.fillMaxWidth()) {
+                    OutlinedTextField(
+                        value = commentText,
+                        onValueChange = onCommentTextChange,
+                        modifier = Modifier.fillMaxWidth(),
+                        label = { Text("发表评论") },
+                        placeholder = { Text("分享你的想法...") },
+                        readOnly = !isLoggedIn,
+                        minLines = 2,
+                        maxLines = 4
+                    )
+                    if (!isLoggedIn) {
+                        Box(
+                            Modifier
+                                .matchParentSize()
+                                .clickable(onClick = onRequireLogin)
+                        )
+                    }
+                }
 
                 Spacer(Modifier.height(8.dp))
 
                 Button(
                     onClick = {
-                        val content = commentText.trim()
-
-                        if (content.isNotEmpty()) {
-                            comments.add(content)
-                            commentText = ""
-                        }
+                        onSendComment(commentText.trim())
                     },
-                    enabled = commentText.isNotBlank(),
+                    enabled = !isSendingComment && (!isLoggedIn || commentText.isNotBlank()),
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text("发送评论")
+                    Text(if (isSendingComment) "发送中…" else "发送评论")
                 }
+                commentSendError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             }
         },
         confirmButton = {
@@ -663,7 +941,8 @@ data class ProgramInfo(
     val tuition: String = "待核验",
     val ielts: String = "待核验",
     val academicRequirement: String = "待核验",
-    val officialUrl: String = "待补充"
+    val officialUrl: String = "待补充",
+    val verifiedOn: String = "待核验"
 )
 
 data class UniversityInfo(
@@ -671,13 +950,15 @@ data class UniversityInfo(
     val nameCn: String,
     val location: String,
     val description: String,
-    val programs: List<ProgramInfo>
+    val programs: List<ProgramInfo>,
+    val officialUrl: String = "待补充",
+    val verifiedOn: String = "待核验"
 )
 
 // 院校页面
 
 @Composable
-fun InstitutionPage() {
+fun InstitutionPage(institutionRepository: InstitutionRepository? = null) {
     var selectedSection by remember { mutableIntStateOf(0) } // 0=院校，1=专业
     var universityKeyword by remember { mutableStateOf("") }
     var programKeyword by remember { mutableStateOf("") }
@@ -686,7 +967,7 @@ fun InstitutionPage() {
     var selectedUniversity by remember { mutableStateOf<UniversityInfo?>(null) }
     var selectedProgram by remember { mutableStateOf<ProgramInfo?>(null) }
 
-    val universities = remember {
+    val demoUniversities = remember {
         listOf(
             UniversityInfo(
                 name = "University of Oxford",
@@ -751,6 +1032,41 @@ fun InstitutionPage() {
         )
     }
 
+    var universities by remember { mutableStateOf(demoUniversities) }
+    var institutionError by remember { mutableStateOf<String?>(null) }
+    var isLoadingInstitutions by remember { mutableStateOf(institutionRepository != null) }
+
+    LaunchedEffect(institutionRepository) {
+        if (institutionRepository == null) return@LaunchedEffect
+        isLoadingInstitutions = true
+        try {
+            universities = institutionRepository.listInstitutions().map { university ->
+                UniversityInfo(
+                    name = university.name,
+                    nameCn = university.nameCn,
+                    location = university.location,
+                    description = university.description,
+                    officialUrl = university.sourceUrl,
+                    verifiedOn = university.verifiedOn,
+                    programs = university.programs.map { program ->
+                        ProgramInfo(
+                            name = program.name, nameCn = program.nameCn, category = program.category,
+                            degreeLevel = program.degreeLevel, duration = program.duration, tuition = program.tuition,
+                            ielts = program.ielts, academicRequirement = program.academicRequirement,
+                            officialUrl = program.sourceUrl,
+                            verifiedOn = program.verifiedOn
+                        )
+                    }
+                )
+            }
+            institutionError = null
+        } catch (error: Exception) {
+            institutionError = (error as? InstitutionRepositoryException)?.userMessage ?: "院校资料加载失败"
+        } finally {
+            isLoadingInstitutions = false
+        }
+    }
+
     val allPrograms = universities.flatMap { university ->
         university.programs.map { program -> university to program }
     }
@@ -794,6 +1110,8 @@ fun InstitutionPage() {
             color = MaterialTheme.colorScheme.secondary,
             style = MaterialTheme.typography.bodySmall
         )
+        institutionError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+        if (isLoadingInstitutions) LinearProgressIndicator(Modifier.fillMaxWidth())
         Spacer(Modifier.height(16.dp))
 
         // 固定区域：院校 / 专业切换
@@ -1033,6 +1351,7 @@ fun InstitutionPage() {
                         )
                         Spacer(Modifier.height(8.dp))
                         InfoRow("官方课程页面", program.officialUrl)
+                        InfoRow("资料核验日期", program.verifiedOn)
 
                         Spacer(Modifier.height(16.dp))
                         Text(
@@ -1069,6 +1388,9 @@ fun InstitutionPage() {
                         Text(university.location)
                         Spacer(Modifier.height(12.dp))
                         Text(university.description)
+                        Spacer(Modifier.height(8.dp))
+                        InfoRow("官方信息", university.officialUrl)
+                        InfoRow("资料核验日期", university.verifiedOn)
                         Spacer(Modifier.height(20.dp))
                         Text(
                             "相关专业",
@@ -1142,10 +1464,11 @@ fun InfoRow(
 fun QuickCard(
     title: String,
     subtitle: String,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit = {}
 ) {
     Card(
-        modifier = modifier,
+        modifier = modifier.clickable(onClick = onClick),
         shape = RoundedCornerShape(16.dp)
     ) {
         Column(Modifier.padding(16.dp)) {
@@ -1161,10 +1484,13 @@ fun QuickCard(
 fun PostCard(
     title: String,
     description: String,
-    category: String
+    category: String,
+    onClick: () -> Unit = {}
 ) {
     Card(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick),
         shape = RoundedCornerShape(16.dp)
     ) {
         Column(Modifier.padding(16.dp)) {

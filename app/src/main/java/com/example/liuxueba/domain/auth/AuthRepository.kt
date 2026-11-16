@@ -3,6 +3,9 @@ package com.example.liuxueba.domain.auth
 interface AuthRepository {
     suspend fun register(username: String, email: String, password: String): AuthUser
     suspend fun login(email: String, password: String): AuthSession
+    suspend fun restoreSession(): AuthSession?
+    suspend fun updateNickname(nickname: String): AuthUser
+    fun logout()
 }
 
 data class AuthUser(

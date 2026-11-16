@@ -232,6 +232,22 @@ class AuthViewModelTest {
         assertEquals("", viewModel.uiState.login.password)
     }
 
+    @Test
+    fun startupRestoresSessionAndCanRetryAfterNetworkFailure() {
+        repository.restoredSession = AuthSession(testUser, "saved-token", 0)
+        viewModel.restoreSession()
+        assertEquals(testUser, viewModel.currentUser)
+
+        viewModel.logout()
+        repository.restoreFailure = AuthFailure.NETWORK
+        viewModel.restoreSession()
+        assertEquals(AuthNotice.SESSION_RESTORE_FAILED, viewModel.uiState.notice)
+        repository.restoreFailure = null
+        repository.restoredSession = AuthSession(testUser, "saved-token", 0)
+        viewModel.retrySessionRestore()
+        assertEquals(testUser, viewModel.currentUser)
+    }
+
     private fun fillLogin() {
         viewModel.updateLoginEmail("student@example.com")
         viewModel.updateLoginPassword("study2026")
@@ -254,12 +270,21 @@ private class TestAuthRepository : AuthRepository {
     var pendingLogin: CompletableDeferred<AuthSession>? = null
     var failure = AuthFailure.SERVICE_UNAVAILABLE
     var loginCalls = 0
+    var restoredSession: AuthSession? = null
+    var restoreFailure: AuthFailure? = null
     override suspend fun register(username: String, email: String, password: String): AuthUser =
         registrationResult ?: throw AuthException(failure)
     override suspend fun login(email: String, password: String): AuthSession {
         loginCalls++
         return pendingLogin?.await() ?: loginResult ?: throw AuthException(failure)
     }
+    override suspend fun restoreSession(): AuthSession? {
+        restoreFailure?.let { throw AuthException(it) }
+        return restoredSession
+    }
+    override suspend fun updateNickname(nickname: String): AuthUser =
+        restoredSession?.user?.copy(nickname = nickname) ?: throw AuthException(failure)
+    override fun logout() { restoredSession = null; loginResult = null }
 }
 
 @OptIn(ExperimentalCoroutinesApi::class)

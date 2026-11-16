@@ -77,16 +77,25 @@ fun AuthRoute(viewModel: AuthViewModel, onExit: () -> Unit) {
             AuthNotice.INVALID_INPUT -> R.string.auth_invalid_input to R.string.auth_check_input
             AuthNotice.NETWORK_ERROR -> R.string.auth_network_error to R.string.auth_check_network
             AuthNotice.LOCAL_NETWORK_PERMISSION_REQUIRED -> R.string.auth_network_permission_required to R.string.auth_allow_local_network
+            AuthNotice.SESSION_RESTORE_FAILED -> R.string.auth_session_restore_failed to R.string.auth_session_restore_retry
         }
         AlertDialog(
             onDismissRequest = viewModel::dismissNotice,
             title = { Text(stringResource(title)) },
             text = { Text(stringResource(message)) },
             confirmButton = {
+                TextButton(onClick = {
+                    if (notice == AuthNotice.SESSION_RESTORE_FAILED) viewModel.retrySessionRestore()
+                    else viewModel.dismissNotice()
+                }) {
+                    Text(stringResource(if (notice == AuthNotice.SESSION_RESTORE_FAILED) R.string.auth_retry else R.string.auth_notice_confirm))
+                }
+            },
+            dismissButton = if (notice == AuthNotice.SESSION_RESTORE_FAILED) ({
                 TextButton(onClick = viewModel::dismissNotice) {
                     Text(stringResource(R.string.auth_notice_confirm))
                 }
-            }
+            }) else null
         )
     }
 }

@@ -1,0 +1,38 @@
+[
+  {
+    "name": "University of Oxford",
+    "name_cn": "牛津大学",
+    "location": "英国 · 牛津",
+    "description": "英国研究型大学，演示资料覆盖计算机与经济学方向。",
+    "source_url": "https://www.ox.ac.uk/",
+    "verified_on": "2026-01-15",
+    "programs": [
+      {"name": "MSc Computer Science", "name_cn": "计算机科学硕士", "category": "计算机与信息技术", "degree_level": "硕士", "duration": "1年", "tuition": "以官网当年公布为准", "ielts": "总分 7.5，单项不低于 7.0", "academic_requirement": "相关专业本科，具体以官网要求为准", "source_url": "https://www.cs.ox.ac.uk/admissions/graduate/", "verified_on": "2026-01-15"},
+      {"name": "MSc Financial Economics", "name_cn": "金融经济学硕士", "category": "经济与金融", "degree_level": "硕士", "duration": "9个月", "tuition": "以官网当年公布为准", "ielts": "总分 7.5，单项不低于 7.0", "academic_requirement": "经济、金融或相关专业本科，具体以官网要求为准", "source_url": "https://www.sbs.ox.ac.uk/programmes/graduate/", "verified_on": "2026-01-15"}
+    ]
+  },
+  {
+    "name": "University of Cambridge",
+    "name_cn": "剑桥大学",
+    "location": "英国 · 剑桥",
+    "description": "英国研究型大学，演示资料覆盖计算机与管理方向。",
+    "source_url": "https://www.cam.ac.uk/",
+    "verified_on": "2026-01-15",
+    "programs": [
+      {"name": "MPhil in Advanced Computer Science", "name_cn": "高级计算机科学硕士", "category": "计算机与信息技术", "degree_level": "硕士", "duration": "1年", "tuition": "以官网当年公布为准", "ielts": "总分 7.5，单项不低于 7.0", "academic_requirement": "计算机或相关专业本科，具体以官网要求为准", "source_url": "https://www.postgraduate.study.cam.ac.uk/", "verified_on": "2026-01-15"},
+      {"name": "MPhil in Management", "name_cn": "管理学硕士", "category": "商业与管理", "degree_level": "硕士", "duration": "1年", "tuition": "以官网当年公布为准", "ielts": "总分 7.5，单项不低于 7.0", "academic_requirement": "本科毕业，具体以官网要求为准", "source_url": "https://www.jbs.cam.ac.uk/masters-degrees/", "verified_on": "2026-01-15"}
+    ]
+  },
+  {
+    "name": "Imperial College London",
+    "name_cn": "帝国理工学院",
+    "location": "英国 · 伦敦",
+    "description": "以科学、工程、医学和商学研究见长，演示资料覆盖计算机与金融方向。",
+    "source_url": "https://www.imperial.ac.uk/",
+    "verified_on": "2026-01-15",
+    "programs": [
+      {"name": "MSc Computing", "name_cn": "计算机硕士", "category": "计算机与信息技术", "degree_level": "硕士", "duration": "1年", "tuition": "以官网当年公布为准", "ielts": "总分 7.0，单项不低于 6.5", "academic_requirement": "计算机或相关专业本科，具体以官网要求为准", "source_url": "https://www.imperial.ac.uk/study/subjects/computing/", "verified_on": "2026-01-15"},
+      {"name": "MSc Finance", "name_cn": "金融学硕士", "category": "经济与金融", "degree_level": "硕士", "duration": "1年", "tuition": "以官网当年公布为准", "ielts": "总分 7.0，单项不低于 6.5", "academic_requirement": "定量背景本科，具体以官网要求为准", "source_url": "https://www.imperial.ac.uk/business-school/masters/", "verified_on": "2026-01-15"}
+    ]
+  }
+]

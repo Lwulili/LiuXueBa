@@ -74,6 +74,22 @@ class UserResponse(BaseModel):
     created_at: datetime
 
 
+class ProfileUpdateRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+
+    nickname: str
+
+    @field_validator("nickname")
+    @classmethod
+    def validate_nickname(cls, value: str) -> str:
+        nickname = value.strip()
+        if "\x00" in nickname or not 2 <= _android_length(nickname) <= 20:
+            raise ValueError("昵称需要 2—20 个字符")
+        if any(character.isspace() for character in nickname):
+            raise ValueError("昵称不能包含空格")
+        return nickname
+
+
 class TokenResponse(BaseModel):
     access_token: str
     token_type: Literal["bearer"] = "bearer"

@@ -21,7 +21,7 @@ class RemoteAuthRepositoryTest {
     fun setUp() {
         server = MockWebServer()
         server.start()
-        repository = RemoteAuthRepository(ApiClient.createAuthApi(server.url("/").toString()))
+        repository = RemoteAuthRepository(ApiClient.createAuthApi(server.url("/").toString()), MemoryTokenStore())
     }
 
     @After
@@ -83,8 +83,44 @@ class RemoteAuthRepositoryTest {
 
     @Test
     fun connectionFailureIsReportedAsNetworkFailure() = runTest {
-        val unavailable = RemoteAuthRepository(ApiClient.createAuthApi("http://127.0.0.1:1/"))
+        val unavailable = RemoteAuthRepository(ApiClient.createAuthApi("http://127.0.0.1:1/"), MemoryTokenStore())
         val error = runCatching { unavailable.login("student@example.com", "study2026") }.exceptionOrNull()
         assertEquals(AuthFailure.NETWORK, (error as AuthException).reason)
     }
+
+    @Test
+    fun successfulLoginPersistsTokenAndRestoreValidatesItWithCurrentUserEndpoint() = runTest {
+        val store = MemoryTokenStore()
+        val repository = RemoteAuthRepository(ApiClient.createAuthApi(server.url("/").toString()), store)
+        server.enqueue(MockResponse().setBody("""{"access_token":"signed-token","token_type":"bearer","expires_in":3600}"""))
+        server.enqueue(MockResponse().setBody(userJson))
+        repository.login("student@example.com", "study2026")
+        assertEquals("signed-token", store.token)
+
+        server.enqueue(MockResponse().setBody(userJson))
+        val restored = repository.restoreSession()
+        assertEquals("user-123", restored?.user?.id)
+        assertEquals("Bearer signed-token", server.takeRequest().getHeader("Authorization"))
+    }
+
+    @Test
+    fun expiredTokenIsClearedAndLogoutClearsStoredToken() = runTest {
+        val store = MemoryTokenStore().apply { token = "expired" }
+        val repository = RemoteAuthRepository(ApiClient.createAuthApi(server.url("/").toString()), store)
+        server.enqueue(MockResponse().setResponseCode(401).setBody("{}"))
+        assertEquals(AuthFailure.INVALID_CREDENTIALS,
+            (runCatching { repository.restoreSession() }.exceptionOrNull() as AuthException).reason)
+        assertNull(store.token)
+
+        store.token = "valid"
+        repository.logout()
+        assertNull(store.token)
+    }
+}
+
+private class MemoryTokenStore : TokenStore {
+    var token: String? = null
+    override fun read(): String? = token
+    override fun write(token: String) { this.token = token }
+    override fun clear() { token = null }
 }

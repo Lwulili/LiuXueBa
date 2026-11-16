@@ -4,6 +4,10 @@ from sqlalchemy import create_engine, pool
 from app.core.config import get_settings
 from app.db.base import Base
 from app.models.user import User  # noqa: F401 -- register table metadata for migrations
+from app.models.post import Post  # noqa: F401 -- register table metadata for migrations
+from app.models.comment import Comment  # noqa: F401 -- register table metadata for migrations
+from app.models.interaction import PostFavorite, PostLike  # noqa: F401
+from app.models.institution import Program, University  # noqa: F401
 
 config = context.config
 target_metadata = Base.metadata

@@ -3,6 +3,7 @@ package com.example.liuxueba.data.auth
 import com.example.liuxueba.data.remote.AuthApi
 import com.example.liuxueba.data.remote.LoginRequestDto
 import com.example.liuxueba.data.remote.RegisterRequestDto
+import com.example.liuxueba.data.remote.ProfileUpdateRequestDto
 import com.example.liuxueba.data.remote.UserDto
 import com.example.liuxueba.domain.auth.AuthException
 import com.example.liuxueba.domain.auth.AuthFailure
@@ -14,7 +15,7 @@ import kotlinx.coroutines.CancellationException
 import retrofit2.Response
 import java.io.IOException
 
-class RemoteAuthRepository(private val api: AuthApi) : AuthRepository {
+class RemoteAuthRepository(private val api: AuthApi, private val tokenStore: TokenStore) : AuthRepository {
     override suspend fun register(username: String, email: String, password: String): AuthUser =
         request { api.register(RegisterRequestDto(username, email, password)).bodyOrThrow().toDomain() }
 
@@ -26,8 +27,32 @@ class RemoteAuthRepository(private val api: AuthApi) : AuthRepository {
             throw AuthException(AuthFailure.SERVICE_UNAVAILABLE)
         }
         val user = api.currentUser("Bearer $accessToken").bodyOrThrow().toDomain()
-        AuthSession(user, accessToken, expiresIn)
+        AuthSession(user, accessToken, expiresIn).also { tokenStore.write(accessToken) }
     }
+
+    override suspend fun restoreSession(): AuthSession? {
+        val accessToken = tokenStore.read()?.takeIf { it.isNotBlank() } ?: return null
+        return try {
+            val user = api.currentUser("Bearer $accessToken").bodyOrThrow().toDomain()
+            AuthSession(user, accessToken, 0)
+        } catch (error: AuthException) {
+            if (error.reason == AuthFailure.INVALID_CREDENTIALS || error.reason == AuthFailure.INVALID_INPUT) {
+                tokenStore.clear()
+                if (error.reason == AuthFailure.INVALID_INPUT) {
+                    throw AuthException(AuthFailure.INVALID_CREDENTIALS)
+                }
+            }
+            throw error
+        }
+    }
+
+    override suspend fun updateNickname(nickname: String): AuthUser = request {
+        val token = tokenStore.read()?.takeIf(String::isNotBlank)
+            ?: throw AuthException(AuthFailure.INVALID_CREDENTIALS)
+        api.updateProfile("Bearer $token", ProfileUpdateRequestDto(nickname)).bodyOrThrow().toDomain()
+    }
+
+    override fun logout() = tokenStore.clear()
 
     private suspend fun <T> request(block: suspend () -> T): T = try {
         block()

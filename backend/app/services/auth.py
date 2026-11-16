@@ -4,7 +4,7 @@ from sqlalchemy.exc import IntegrityError
 from app.core.security import AuthSecurity
 from app.models.user import User
 from app.repositories.users import UserRepository
-from app.schemas.auth import LoginRequest, RegisterRequest, TokenResponse
+from app.schemas.auth import LoginRequest, ProfileUpdateRequest, RegisterRequest, TokenResponse
 
 
 class AccountConflictError(Exception):
@@ -55,3 +55,6 @@ class AuthService:
         if user is None or not user.is_active:
             raise InvalidCredentialsError("登录状态已失效，请重新登录")
         return user
+
+    def update_profile(self, user: User, request: ProfileUpdateRequest) -> User:
+        return self.users.update_nickname(user, request.nickname)

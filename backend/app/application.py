@@ -7,7 +7,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from sqlalchemy.exc import SQLAlchemyError
 
-from app.api import auth, health
+from app.api import admin, auth, comments, health, institutions, posts, profile
 from app.core.config import Settings, get_settings
 from app.core.security import AuthSecurity
 from app.db.session import Database
@@ -33,6 +33,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.security = AuthSecurity(settings)
     app.include_router(health.router)
     app.include_router(auth.router)
+    app.include_router(posts.router)
+    app.include_router(comments.router)
+    app.include_router(profile.router)
+    app.include_router(institutions.router)
+    app.include_router(admin.router)
 
     @app.exception_handler(AccountConflictError)
     async def account_conflict(request: Request, error: AccountConflictError) -> JSONResponse:
