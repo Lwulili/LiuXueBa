@@ -4,16 +4,42 @@ package com.example.liuxueba
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Email
+import androidx.compose.material.icons.rounded.Home
+import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.Place
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.lifecycle.ViewModelProvider
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.scale
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.example.liuxueba.ui.theme.AppBackgroundLayer
 import com.example.liuxueba.ui.theme.LiuXueBaTheme
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -56,22 +82,44 @@ fun MainScreen(
 ) {
     var selectedTab by rememberSaveable { mutableIntStateOf(0) }
     var showAuthPage by rememberSaveable { mutableStateOf(false) }
+    var pendingPostToOpen by remember { mutableStateOf<CommunityPost?>(null) }
 
     if (showAuthPage) {
         AuthRoute(viewModel = authViewModel, onExit = { showAuthPage = false })
         return
     }
 
-    val tabs = listOf("首页", "社区", "院校", "我的")
+    val tabs = listOf(
+        "首页" to Icons.Rounded.Home,
+        "社区" to Icons.Rounded.Email,
+        "院校" to Icons.Rounded.Place,
+        "我的" to Icons.Rounded.Person
+    )
 
     Scaffold(
+        containerColor = Color.Transparent,
         bottomBar = {
-            NavigationBar {
-                tabs.forEachIndexed { index, title ->
+            NavigationBar(
+                containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.96f),
+                tonalElevation = 2.dp
+            ) {
+                tabs.forEachIndexed { index, (title, icon) ->
+                    val isSelected = selectedTab == index
+                    val iconScale by animateFloatAsState(
+                        targetValue = if (isSelected) 1.14f else 1.0f,
+                        animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
+                        label = "tabIconScale"
+                    )
                     NavigationBarItem(
-                        selected = selectedTab == index,
+                        selected = isSelected,
                         onClick = { selectedTab = index },
-                        icon = {},
+                        icon = {
+                            Icon(
+                                imageVector = icon,
+                                contentDescription = title,
+                                modifier = Modifier.scale(iconScale)
+                            )
+                        },
                         label = { Text(title) }
                     )
                 }
@@ -79,45 +127,76 @@ fun MainScreen(
         }
     ) { innerPadding ->
 
-        Box(
+        AppBackgroundLayer(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
         ) {
-            when (selectedTab) {
-                0 -> HomePage(
-                    postsRepository = postsRepository,
-                    institutionRepository = institutionRepository,
-                    onOpenCommunity = { selectedTab = 1 },
-                    onOpenInstitutions = { selectedTab = 2 }
-                )
-                1 -> CommunityPage(
-                    postsRepository = postsRepository,
-                    isLoggedIn = authViewModel.currentUser != null,
-                    onRequireLogin = {
-                        authViewModel.reset()
-                        showAuthPage = true
-                    }
-                )
-                2 -> InstitutionPage(institutionRepository)
-                3 -> ProfilePage(
-                    user = authViewModel.currentUser,
-                    isRestoringSession = authViewModel.uiState.isRestoringSession,
-                    isUpdatingProfile = authViewModel.uiState.isUpdatingProfile,
-                    profileError = authViewModel.uiState.profileError?.let { profileErrorMessage(it) },
-                    onLogoutClick = authViewModel::logout,
-                    onUpdateNickname = authViewModel::updateNickname,
-                    onClearProfileError = authViewModel::clearProfileError,
-                    postsRepository = postsRepository,
-                    onRequireLogin = {
-                        authViewModel.reset()
-                        showAuthPage = true
-                    },
-                    onLoginClick = {
-                        authViewModel.reset()
-                        showAuthPage = true
-                    }
-                )
+            AnimatedContent(
+                targetState = selectedTab,
+                transitionSpec = {
+                    val forward = targetState > initialState
+                    val enterOffset: (Int) -> Int = { width -> if (forward) width / 8 else -width / 8 }
+                    val exitOffset: (Int) -> Int = { width -> if (forward) -width / 10 else width / 10 }
+                    (fadeIn(animationSpec = tween(220)) + slideInHorizontally(
+                        animationSpec = tween(240),
+                        initialOffsetX = enterOffset
+                    )).togetherWith(
+                        fadeOut(animationSpec = tween(160)) + slideOutHorizontally(
+                            animationSpec = tween(180),
+                            targetOffsetX = exitOffset
+                        )
+                    )
+                },
+                label = "mainTabTransition"
+            ) { tab ->
+                when (tab) {
+                    0 -> HomePage(
+                        postsRepository = postsRepository,
+                        institutionRepository = institutionRepository,
+                        onOpenCommunity = { selectedTab = 1 },
+                        onOpenInstitutions = { selectedTab = 2 },
+                        onOpenPost = { post ->
+                            pendingPostToOpen = post
+                            selectedTab = 1
+                        }
+                    )
+                    1 -> CommunityPage(
+                        postsRepository = postsRepository,
+                        isLoggedIn = authViewModel.currentUser != null,
+                        currentUserId = authViewModel.currentUser?.id,
+                        isAdmin = authViewModel.currentUser?.role == "admin",
+                        initialPostToOpen = pendingPostToOpen,
+                        onConsumedInitialPost = { pendingPostToOpen = null },
+                        onRequireLogin = {
+                            authViewModel.reset()
+                            showAuthPage = true
+                        }
+                    )
+                    2 -> InstitutionPage(institutionRepository)
+                    3 -> ProfilePage(
+                        user = authViewModel.currentUser,
+                        isRestoringSession = authViewModel.uiState.isRestoringSession,
+                        isUpdatingProfile = authViewModel.uiState.isUpdatingProfile,
+                        profileError = authViewModel.uiState.profileError?.let { profileErrorMessage(it) },
+                        onLogoutClick = authViewModel::logout,
+                        onUpdateNickname = authViewModel::updateNickname,
+                        onClearProfileError = authViewModel::clearProfileError,
+                        postsRepository = postsRepository,
+                        onRequireLogin = {
+                            authViewModel.reset()
+                            showAuthPage = true
+                        },
+                        onLoginClick = {
+                            authViewModel.reset()
+                            showAuthPage = true
+                        },
+                        onOpenPost = { post ->
+                            pendingPostToOpen = post
+                            selectedTab = 1
+                        }
+                    )
+                }
             }
         }
     }
@@ -137,7 +216,7 @@ fun PageContainer(content: @Composable ColumnScope.() -> Unit) {
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(20.dp),
+            .padding(horizontal = 20.dp, vertical = 18.dp),
         content = content
     )
 }
@@ -148,14 +227,18 @@ fun HomePage(
     postsRepository: PostsRepository? = null,
     institutionRepository: InstitutionRepository? = null,
     onOpenCommunity: () -> Unit = {},
-    onOpenInstitutions: () -> Unit = {}
+    onOpenInstitutions: () -> Unit = {},
+    onOpenPost: (CommunityPost) -> Unit = {}
 ) {
     var keyword by remember { mutableStateOf("") }
     var posts by remember { mutableStateOf<List<CommunityPost>>(emptyList()) }
     var institutions by remember { mutableStateOf<List<com.example.liuxueba.domain.institution.Institution>>(emptyList()) }
+    var isLoadingHome by remember { mutableStateOf(false) }
     var loadError by remember { mutableStateOf<String?>(null) }
+    var reloadVersion by remember { mutableIntStateOf(0) }
 
-    LaunchedEffect(postsRepository, institutionRepository) {
+    LaunchedEffect(postsRepository, institutionRepository, reloadVersion) {
+        isLoadingHome = true
         try {
             posts = postsRepository?.listPosts().orEmpty()
             institutions = institutionRepository?.listInstitutions().orEmpty()
@@ -163,7 +246,9 @@ fun HomePage(
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: Exception) {
-            loadError = "部分首页资料暂时无法加载"
+            loadError = "部分首页资料暂时无法加载，请检查网络后重试"
+        } finally {
+            isLoadingHome = false
         }
     }
 
@@ -190,22 +275,28 @@ fun HomePage(
 
         Card(
             modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(20.dp),
+            shape = RoundedCornerShape(18.dp),
             colors = CardDefaults.cardColors(
                 containerColor = MaterialTheme.colorScheme.primaryContainer
-            )
+            ),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
         ) {
             Column(Modifier.padding(20.dp)) {
                 Text(
                     "探索你的留学之路",
-                    style = MaterialTheme.typography.titleLarge
+                    style = MaterialTheme.typography.titleLarge,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer
                 )
-                Spacer(Modifier.height(8.dp))
-                Text("从英国院校到专业选择，找到适合自己的留学方向。")
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    "覆盖英美港新澳加 26 所热门院校资料，与申请者分享真实经验。",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.85f)
+                )
             }
         }
 
-        Spacer(Modifier.height(24.dp))
+        Spacer(Modifier.height(22.dp))
 
         Text("搜索留学信息", style = MaterialTheme.typography.titleLarge)
 
@@ -215,40 +306,109 @@ fun HomePage(
             value = keyword,
             onValueChange = { keyword = it },
             modifier = Modifier.fillMaxWidth(),
-            placeholder = { Text("搜索大学、专业或留学经验") },
+            leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = "搜索") },
+            placeholder = { Text("搜索大学、专业、国家或留学经验") },
+            shape = RoundedCornerShape(14.dp),
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedContainerColor = MaterialTheme.colorScheme.surface,
+                unfocusedContainerColor = MaterialTheme.colorScheme.surface
+            ),
             singleLine = true
         )
 
-        loadError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-
-        if (query.isNotEmpty()) {
-            Spacer(Modifier.height(16.dp))
-            Text("搜索结果", style = MaterialTheme.typography.titleLarge)
+        if (isLoadingHome && posts.isEmpty() && institutions.isEmpty()) {
             Spacer(Modifier.height(8.dp))
-            matchingInstitutions.forEach { university ->
-                TextButton(onClick = onOpenInstitutions, modifier = Modifier.fillMaxWidth()) {
-                    Text("院校：${university.nameCn}  ${university.name}")
-                }
-            }
-            matchingPosts.forEach { post ->
-                TextButton(onClick = onOpenCommunity, modifier = Modifier.fillMaxWidth()) {
-                    Text("帖子：${post.title}")
-                }
-            }
-            if (matchingInstitutions.isEmpty() && matchingPosts.isEmpty()) {
-                Text("没有找到相关内容", color = MaterialTheme.colorScheme.secondary)
+            LinearProgressIndicator(Modifier.fillMaxWidth())
+        }
+
+        loadError?.let {
+            Spacer(Modifier.height(8.dp))
+            Text(it, color = MaterialTheme.colorScheme.error)
+            TextButton(onClick = { reloadVersion++ }) {
+                Text("重新加载")
             }
         }
 
-        Spacer(Modifier.height(24.dp))
+        AnimatedVisibility(
+            visible = query.isNotEmpty(),
+            enter = fadeIn(tween(180)) + expandVertically(tween(200)),
+            exit = fadeOut(tween(140)) + shrinkVertically(tween(160))
+        ) {
+            Column {
+                Spacer(Modifier.height(16.dp))
+                Text("搜索结果", style = MaterialTheme.typography.titleLarge)
+                Spacer(Modifier.height(8.dp))
+                matchingInstitutions.take(6).forEach { university ->
+                    Surface(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(bottom = 8.dp)
+                            .clickable(onClick = onOpenInstitutions),
+                        shape = RoundedCornerShape(12.dp),
+                        color = MaterialTheme.colorScheme.surface,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(Modifier.weight(1f)) {
+                                Text("院校 · ${university.nameCn}", style = MaterialTheme.typography.titleSmall)
+                                Text(
+                                    "${university.name} · ${university.location}",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.secondary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                            Text("›", color = MaterialTheme.colorScheme.secondary)
+                        }
+                    }
+                }
+                matchingPosts.take(6).forEach { post ->
+                    Surface(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(bottom = 8.dp)
+                            .clickable { onOpenPost(post) },
+                        shape = RoundedCornerShape(12.dp),
+                        color = MaterialTheme.colorScheme.surface,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(Modifier.weight(1f)) {
+                                Text("帖子 · ${post.title}", style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(
+                                    "${post.category} · ${post.authorNickname}",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.secondary
+                                )
+                            }
+                            Text("›", color = MaterialTheme.colorScheme.secondary)
+                        }
+                    }
+                }
+                if (matchingInstitutions.isEmpty() && matchingPosts.isEmpty()) {
+                    Text("没有找到相关内容", color = MaterialTheme.colorScheme.secondary)
+                }
+            }
+        }
+
+        Spacer(Modifier.height(22.dp))
 
         Text("快捷入口", style = MaterialTheme.typography.titleLarge)
 
         Spacer(Modifier.height(12.dp))
 
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            QuickCard("英国院校", "查找大学", Modifier.weight(1f), onClick = onOpenInstitutions)
-            QuickCard("热门专业", "了解课程", Modifier.weight(1f), onClick = onOpenInstitutions)
+            QuickCard("全球院校", "查找英美港新澳加大学", Modifier.weight(1f), onClick = onOpenInstitutions)
+            QuickCard("热门专业", "浏览硕士项目与要求", Modifier.weight(1f), onClick = onOpenInstitutions)
         }
 
         Spacer(Modifier.height(24.dp))
@@ -261,7 +421,7 @@ fun HomePage(
             PostCard("英国硕士申请应该如何准备？", "分享申请时间规划、材料准备和选校经验。", "申请经验", onClick = onOpenCommunity)
         } else {
             hotPosts.forEach { post ->
-                PostCard(post.title, post.content, post.category, onClick = onOpenCommunity)
+                PostCard(post.title, post.content, post.category, onClick = { onOpenPost(post) })
                 Spacer(Modifier.height(12.dp))
             }
         }
@@ -273,6 +433,10 @@ fun HomePage(
 fun CommunityPage(
     postsRepository: PostsRepository,
     isLoggedIn: Boolean = false,
+    currentUserId: String? = null,
+    isAdmin: Boolean = false,
+    initialPostToOpen: CommunityPost? = null,
+    onConsumedInitialPost: () -> Unit = {},
     onRequireLogin: () -> Unit = {}
 ) {
 
@@ -309,6 +473,8 @@ fun CommunityPage(
     var isSendingComment by remember { mutableStateOf(false) }
     var commentSendError by remember { mutableStateOf<String?>(null) }
     var commentsLoadVersion by remember { mutableIntStateOf(0) }
+    var isDeletingPost by remember { mutableStateOf(false) }
+    var showDeleteConfirm by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
 
     val authorize: (() -> Unit) -> Unit = { action ->
@@ -333,10 +499,25 @@ fun CommunityPage(
         refreshPosts()
     }
 
-    LaunchedEffect(postsRepository, isLoggedIn) {
-        if (!isLoggedIn) {
-            likedPostIds = emptySet()
-            savedPostIds = emptySet()
+    LaunchedEffect(initialPostToOpen) {
+        val target = initialPostToOpen ?: return@LaunchedEffect
+        selectedPost = target
+        detailPost = target
+        detailError = null
+        interactionError = null
+        comments = emptyList()
+        commentDraft = ""
+        commentsError = null
+        commentSendError = null
+        onConsumedInitialPost()
+    }
+
+    LaunchedEffect(postsRepository, currentUserId) {
+        likedPostIds = emptySet()
+        savedPostIds = emptySet()
+        likeCounts = emptyMap()
+        interactionError = null
+        if (currentUserId == null) {
             return@LaunchedEffect
         }
         try {
@@ -455,31 +636,42 @@ fun CommunityPage(
             }
         }
 
-        if (!isLoadingPosts && postsError == null && filteredPosts.isEmpty()) {
-            Text(
-                if (selectedCategory == "全部") "暂时还没有帖子，来发布第一篇吧！" else "该分类暂时没有帖子。",
-                color = MaterialTheme.colorScheme.secondary
-            )
-        }
-
-        filteredPosts.forEach { post ->
-
-            CommunityPostCard(
-                post = post,
-                liked = post.id in likedPostIds,
-                likeCount = likeCounts[post.id] ?: post.likes,
-                onClick = {
-                    selectedPost = post
-                    detailPost = post
-                    detailError = null
-                    comments = emptyList()
-                    commentDraft = ""
-                    commentsError = null
-                    commentSendError = null
+        AnimatedContent(
+            targetState = selectedCategory to filteredPosts,
+            transitionSpec = {
+                fadeIn(tween(200)).togetherWith(fadeOut(tween(140)))
+            },
+            label = "communityCategoryTransition"
+        ) { (activeCategory, currentPosts) ->
+            Column {
+                if (!isLoadingPosts && postsError == null && currentPosts.isEmpty()) {
+                    Text(
+                        if (activeCategory == "全部") "暂时还没有帖子，来发布第一篇吧！" else "该分类暂时没有帖子。",
+                        color = MaterialTheme.colorScheme.secondary
+                    )
                 }
-            )
 
-            Spacer(Modifier.height(12.dp))
+                currentPosts.forEach { post ->
+
+                    CommunityPostCard(
+                        post = post,
+                        liked = post.id in likedPostIds,
+                        likeCount = likeCounts[post.id] ?: post.likes,
+                        onClick = {
+                            selectedPost = post
+                            detailPost = post
+                            detailError = null
+                            interactionError = null
+                            comments = emptyList()
+                            commentDraft = ""
+                            commentsError = null
+                            commentSendError = null
+                        }
+                    )
+
+                    Spacer(Modifier.height(12.dp))
+                }
+            }
         }
     }
 
@@ -522,12 +714,16 @@ fun CommunityPage(
         val activePost = detailPost?.takeIf { it.id == post.id } ?: post
         val liked = post.id in likedPostIds
         val likeCount = likeCounts[post.id] ?: activePost.likes
+        val canDelete = currentUserId != null && (activePost.authorId == currentUserId || isAdmin)
 
         PostDetailDialog(
             post = activePost,
             liked = liked,
             likeCount = likeCount,
             saved = post.id in savedPostIds,
+            canDelete = canDelete,
+            isDeleting = isDeletingPost,
+            onDeleteClick = { showDeleteConfirm = true },
             onLike = {
                 authorize { scope.launch {
                     if (post.id in interactionInFlight) return@launch
@@ -536,6 +732,7 @@ fun CommunityPage(
                         val state = postsRepository.toggleLike(post.id)
                         likedPostIds = if (state.liked) likedPostIds + post.id else likedPostIds - post.id
                         likeCounts = likeCounts + (post.id to state.likes)
+                        interactionError = null
                     } catch (cancelled: CancellationException) { throw cancelled }
                     catch (error: Exception) { interactionError = (error as? PostsRepositoryException)?.userMessage ?: "点赞操作失败" }
                     finally { interactionInFlight = interactionInFlight - post.id }
@@ -549,11 +746,13 @@ fun CommunityPage(
                         val state = postsRepository.toggleFavorite(post.id)
                         savedPostIds = if (state.favorited) savedPostIds + post.id else savedPostIds - post.id
                         likeCounts = likeCounts + (post.id to state.likes)
+                        interactionError = null
                     } catch (cancelled: CancellationException) { throw cancelled }
                     catch (error: Exception) { interactionError = (error as? PostsRepositoryException)?.userMessage ?: "收藏操作失败" }
                     finally { interactionInFlight = interactionInFlight - post.id }
                 } }
             },
+            interactionError = interactionError,
             isLoggedIn = isLoggedIn,
             onRequireLogin = onRequireLogin,
             isLoading = isLoadingDetail,
@@ -594,10 +793,60 @@ fun CommunityPage(
                 }
             },
             onDismiss = {
-                selectedPost = null
-                detailPost = null
+                if (!isDeletingPost) {
+                    showDeleteConfirm = false
+                    selectedPost = null
+                    detailPost = null
+                }
             }
         )
+
+        if (showDeleteConfirm) {
+            AlertDialog(
+                onDismissRequest = { if (!isDeletingPost) showDeleteConfirm = false },
+                title = { Text("确认删除帖子") },
+                text = { Text("确定要删除《${activePost.title}》吗？删除后帖子及其评论将无法恢复。") },
+                confirmButton = {
+                    TextButton(
+                        enabled = !isDeletingPost,
+                        onClick = {
+                            scope.launch {
+                                isDeletingPost = true
+                                interactionError = null
+                                try {
+                                    postsRepository.deletePost(post.id)
+                                    posts = posts.filterNot { it.id == post.id }
+                                    likedPostIds = likedPostIds - post.id
+                                    savedPostIds = savedPostIds - post.id
+                                    showDeleteConfirm = false
+                                    selectedPost = null
+                                    detailPost = null
+                                } catch (cancelled: CancellationException) {
+                                    throw cancelled
+                                } catch (error: Exception) {
+                                    showDeleteConfirm = false
+                                    interactionError = (error as? PostsRepositoryException)?.userMessage
+                                        ?: "删除帖子失败，请稍后重试"
+                                } finally {
+                                    isDeletingPost = false
+                                }
+                            }
+                        }
+                    ) {
+                        Text(
+                            if (isDeletingPost) "删除中…" else "确认删除",
+                            color = MaterialTheme.colorScheme.error
+                        )
+                    }
+                },
+                dismissButton = {
+                    TextButton(
+                        enabled = !isDeletingPost,
+                        onClick = { showDeleteConfirm = false }
+                    ) { Text("取消") }
+                }
+            )
+        }
     }
 }
 
@@ -613,37 +862,60 @@ fun CommunityPostCard(
         modifier = Modifier
             .fillMaxWidth()
             .clickable { onClick() },
-        shape = RoundedCornerShape(16.dp)
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
     ) {
         Column(
             modifier = Modifier.padding(16.dp)
         ) {
-            Text(
-                post.category,
-                color = MaterialTheme.colorScheme.primary,
-                style = MaterialTheme.typography.labelMedium
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Surface(
+                    shape = RoundedCornerShape(999.dp),
+                    color = MaterialTheme.colorScheme.primaryContainer
+                ) {
+                    Text(
+                        post.category,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp),
+                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                        style = MaterialTheme.typography.labelMedium
+                    )
+                }
+                Text(
+                    post.authorNickname,
+                    color = MaterialTheme.colorScheme.secondary,
+                    style = MaterialTheme.typography.bodySmall
+                )
+            }
 
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(10.dp))
 
             Text(
                 post.title,
-                style = MaterialTheme.typography.titleMedium
+                style = MaterialTheme.typography.titleMedium,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
             )
 
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(6.dp))
 
             Text(
                 post.content,
                 style = MaterialTheme.typography.bodyMedium,
-                maxLines = 2
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
             )
 
             Spacer(Modifier.height(12.dp))
 
             Text(
-                "♥ $likeCount  ·  点击查看详情",
-                color = MaterialTheme.colorScheme.secondary,
+                if (liked) "♥ $likeCount 已赞  ·  查看详情 ›" else "♡ $likeCount  ·  查看详情 ›",
+                color = if (liked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.secondary,
                 style = MaterialTheme.typography.bodySmall
             )
         }
@@ -661,6 +933,10 @@ fun CreatePostDialog(
     var title by remember { mutableStateOf("") }
     var content by remember { mutableStateOf("") }
     var category by remember { mutableStateOf("申请经验") }
+    val trimmedTitle = title.trim()
+    val trimmedContent = content.trim()
+    val titleError = if (trimmedTitle.length > 100) "标题最多 100 个字符" else null
+    val contentError = if (trimmedContent.length > 10000) "正文最多 10000 个字符" else null
 
     val categories = listOf(
         "申请经验", "留学生活", "选校讨论", "就业交流"
@@ -684,6 +960,8 @@ fun CreatePostDialog(
                     onValueChange = { title = it },
                     label = { Text("帖子标题") },
                     placeholder = { Text("请输入帖子标题") },
+                    supportingText = { Text(titleError ?: "${trimmedTitle.length}/100") },
+                    isError = titleError != null,
                     modifier = Modifier.fillMaxWidth(),
                     enabled = !isPublishing,
                     singleLine = true
@@ -696,6 +974,8 @@ fun CreatePostDialog(
                     onValueChange = { content = it },
                     label = { Text("帖子内容") },
                     placeholder = { Text("分享你的留学经历或问题...") },
+                    supportingText = { Text(contentError ?: "${trimmedContent.length}/10000") },
+                    isError = contentError != null,
                     modifier = Modifier.fillMaxWidth(),
                     enabled = !isPublishing,
                     minLines = 4
@@ -723,12 +1003,15 @@ fun CreatePostDialog(
         },
         confirmButton = {
             TextButton(
-                enabled = title.isNotBlank() &&
-                        content.isNotBlank() && !isPublishing,
+                enabled = trimmedTitle.isNotEmpty() &&
+                        trimmedContent.isNotEmpty() &&
+                        titleError == null &&
+                        contentError == null &&
+                        !isPublishing,
                 onClick = {
                     onPublish(
-                        title.trim(),
-                        content.trim(),
+                        trimmedTitle,
+                        trimmedContent,
                         category
                     )
                 }
@@ -752,8 +1035,12 @@ fun PostDetailDialog(
     liked: Boolean,
     likeCount: Int = post.likes,
     saved: Boolean,
+    canDelete: Boolean = false,
+    isDeleting: Boolean = false,
+    onDeleteClick: () -> Unit = {},
     onLike: () -> Unit,
     onSave: () -> Unit,
+    interactionError: String? = null,
     isLoggedIn: Boolean,
     onRequireLogin: () -> Unit,
     isLoading: Boolean,
@@ -818,16 +1105,30 @@ fun PostDetailDialog(
 
                 Spacer(Modifier.height(8.dp))
 
-                OutlinedButton(onClick = onLike) {
-                    Text(
-                        if (liked) "取消点赞" else "♥ 点赞"
-                    )
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    if (liked) {
+                        FilledTonalButton(onClick = onLike) {
+                            Text("♥ 已点赞")
+                        }
+                    } else {
+                        OutlinedButton(onClick = onLike) {
+                            Text("♡ 点赞")
+                        }
+                    }
+                    if (saved) {
+                        FilledTonalButton(onClick = onSave) {
+                            Text("★ 已收藏")
+                        }
+                    } else {
+                        OutlinedButton(onClick = onSave) {
+                            Text("☆ 收藏")
+                        }
+                    }
                 }
 
-                Spacer(Modifier.height(8.dp))
-
-                OutlinedButton(onClick = onSave) {
-                    Text(if (saved) "取消收藏" else "☆ 收藏")
+                interactionError?.let { message ->
+                    Spacer(Modifier.height(8.dp))
+                    Text(message, color = MaterialTheme.colorScheme.error)
                 }
 
                 HorizontalDivider(
@@ -888,6 +1189,8 @@ fun PostDetailDialog(
                 Spacer(Modifier.height(12.dp))
 
                 // 评论输入框
+                val trimmedComment = commentText.trim()
+                val commentLengthError = if (trimmedComment.length > 2000) "评论最多 2000 个字符" else null
                 Box(Modifier.fillMaxWidth()) {
                     OutlinedTextField(
                         value = commentText,
@@ -895,6 +1198,8 @@ fun PostDetailDialog(
                         modifier = Modifier.fillMaxWidth(),
                         label = { Text("发表评论") },
                         placeholder = { Text("分享你的想法...") },
+                        supportingText = { Text(commentLengthError ?: "${trimmedComment.length}/2000") },
+                        isError = commentLengthError != null,
                         readOnly = !isLoggedIn,
                         minLines = 2,
                         maxLines = 4
@@ -912,9 +1217,9 @@ fun PostDetailDialog(
 
                 Button(
                     onClick = {
-                        onSendComment(commentText.trim())
+                        onSendComment(trimmedComment)
                     },
-                    enabled = !isSendingComment && (!isLoggedIn || commentText.isNotBlank()),
+                    enabled = !isSendingComment && (!isLoggedIn || (trimmedComment.isNotEmpty() && commentLengthError == null)),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Text(if (isSendingComment) "发送中…" else "发送评论")
@@ -923,10 +1228,23 @@ fun PostDetailDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = onDismiss) {
+            TextButton(onClick = onDismiss, enabled = !isDeleting) {
                 Text("关闭")
             }
-        }
+        },
+        dismissButton = if (canDelete) {
+            {
+                TextButton(
+                    onClick = onDeleteClick,
+                    enabled = !isDeleting
+                ) {
+                    Text(
+                        if (isDeleting) "删除中…" else "删除帖子",
+                        color = MaterialTheme.colorScheme.error
+                    )
+                }
+            }
+        } else null
     )
 }
 
@@ -1076,7 +1394,8 @@ fun InstitutionPage(institutionRepository: InstitutionRepository? = null) {
 
     val filteredUniversities = universities.filter { university ->
         university.name.contains(universityKeyword, ignoreCase = true) ||
-                university.nameCn.contains(universityKeyword, ignoreCase = true)
+                university.nameCn.contains(universityKeyword, ignoreCase = true) ||
+                university.location.contains(universityKeyword, ignoreCase = true)
     }
 
     val filteredPrograms = allPrograms.filter { (university, program) ->
@@ -1088,7 +1407,8 @@ fun InstitutionPage(institutionRepository: InstitutionRepository? = null) {
             program.name.contains(programKeyword, ignoreCase = true) ||
                     program.nameCn.contains(programKeyword, ignoreCase = true) ||
                     university.name.contains(programKeyword, ignoreCase = true) ||
-                    university.nameCn.contains(programKeyword, ignoreCase = true)
+                    university.nameCn.contains(programKeyword, ignoreCase = true) ||
+                    university.location.contains(programKeyword, ignoreCase = true)
 
         categoryMatches && keywordMatches
     }
@@ -1099,23 +1419,26 @@ fun InstitutionPage(institutionRepository: InstitutionRepository? = null) {
             .padding(horizontal = 20.dp)
     ) {
         // 固定区域：标题
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(18.dp))
         Text(
             text = "院校与专业",
             style = MaterialTheme.typography.headlineLarge
         )
         Spacer(Modifier.height(4.dp))
         Text(
-            text = "探索英国大学，找到适合自己的留学方向",
+            text = "探索全球热门院校与硕士项目，找到适合自己的留学方向",
             color = MaterialTheme.colorScheme.secondary,
             style = MaterialTheme.typography.bodySmall
         )
         institutionError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         if (isLoadingInstitutions) LinearProgressIndicator(Modifier.fillMaxWidth())
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(14.dp))
 
         // 固定区域：院校 / 专业切换
-        TabRow(selectedTabIndex = selectedSection) {
+        PrimaryTabRow(
+            selectedTabIndex = selectedSection,
+            containerColor = Color.Transparent
+        ) {
             Tab(
                 selected = selectedSection == 0,
                 onClick = { selectedSection = 0 },
@@ -1141,12 +1464,18 @@ fun InstitutionPage(institutionRepository: InstitutionRepository? = null) {
                 }
             },
             modifier = Modifier.fillMaxWidth(),
+            leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = "搜索") },
+            shape = RoundedCornerShape(14.dp),
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedContainerColor = MaterialTheme.colorScheme.surface,
+                unfocusedContainerColor = MaterialTheme.colorScheme.surface
+            ),
             placeholder = {
                 Text(
                     if (selectedSection == 0) {
-                        "搜索大学中文名或英文名"
+                        "搜索大学中英文名或国家/地区"
                     } else {
-                        "搜索专业名称或所属大学"
+                        "搜索专业名称、大学或地区"
                     }
                 )
             },
@@ -1154,18 +1483,24 @@ fun InstitutionPage(institutionRepository: InstitutionRepository? = null) {
         )
 
         // 固定区域：专业分类，仅专业页显示
-        if (selectedSection == 1) {
-            Spacer(Modifier.height(12.dp))
-            Row(
-                modifier = Modifier.horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                programCategories.forEach { category ->
-                    FilterChip(
-                        selected = selectedProgramCategory == category,
-                        onClick = { selectedProgramCategory = category },
-                        label = { Text(category) }
-                    )
+        AnimatedVisibility(
+            visible = selectedSection == 1,
+            enter = fadeIn(tween(180)) + expandVertically(tween(200)),
+            exit = fadeOut(tween(140)) + shrinkVertically(tween(160))
+        ) {
+            Column {
+                Spacer(Modifier.height(12.dp))
+                Row(
+                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    programCategories.forEach { category ->
+                        FilterChip(
+                            selected = selectedProgramCategory == category,
+                            onClick = { selectedProgramCategory = category },
+                            label = { Text(category) }
+                        )
+                    }
                 }
             }
         }
@@ -1173,9 +1508,24 @@ fun InstitutionPage(institutionRepository: InstitutionRepository? = null) {
         Spacer(Modifier.height(12.dp))
 
         // 列表区域：只让下方列表滚动，顶部控件保持可见
-        if (selectedSection == 0) {
+        AnimatedContent(
+            targetState = selectedSection,
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1f),
+            transitionSpec = {
+                val forward = targetState > initialState
+                (fadeIn(tween(200)) + slideInHorizontally(tween(220)) { w -> if (forward) w / 8 else -w / 8 })
+                    .togetherWith(
+                        fadeOut(tween(150)) + slideOutHorizontally(tween(180)) { w -> if (forward) -w / 10 else w / 10 }
+                    )
+            },
+            label = "institutionSectionTransition"
+        ) { section ->
+            Column(Modifier.fillMaxSize()) {
+                if (section == 0) {
             Text(
-                text = "英国大学（${filteredUniversities.size}）",
+                text = "全部院校（${filteredUniversities.size}）",
                 style = MaterialTheme.typography.titleMedium
             )
             Spacer(Modifier.height(8.dp))
@@ -1208,27 +1558,42 @@ fun InstitutionPage(institutionRepository: InstitutionRepository? = null) {
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clickable { selectedUniversity = university },
-                            shape = RoundedCornerShape(16.dp)
+                            shape = RoundedCornerShape(16.dp),
+                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
                         ) {
                             Column(Modifier.padding(16.dp)) {
-                                Text(
-                                    university.nameCn,
-                                    style = MaterialTheme.typography.titleMedium
-                                )
-                                Spacer(Modifier.height(5.dp))
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        university.nameCn,
+                                        style = MaterialTheme.typography.titleMedium,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    Surface(
+                                        shape = RoundedCornerShape(999.dp),
+                                        color = MaterialTheme.colorScheme.secondaryContainer
+                                    ) {
+                                        Text(
+                                            university.location,
+                                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp),
+                                            style = MaterialTheme.typography.labelMedium,
+                                            color = MaterialTheme.colorScheme.onSecondaryContainer
+                                        )
+                                    }
+                                }
+                                Spacer(Modifier.height(4.dp))
                                 Text(
                                     university.name,
-                                    style = MaterialTheme.typography.bodyMedium
-                                )
-                                Spacer(Modifier.height(5.dp))
-                                Text(
-                                    university.location,
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.secondary
                                 )
-                                Spacer(Modifier.height(8.dp))
+                                Spacer(Modifier.height(10.dp))
                                 Text(
-                                    "查看院校详情和专业",
+                                    "查看详情与 ${university.programs.size} 个热门专业 ›",
                                     color = MaterialTheme.colorScheme.primary,
                                     style = MaterialTheme.typography.labelMedium
                                 )
@@ -1275,34 +1640,45 @@ fun InstitutionPage(institutionRepository: InstitutionRepository? = null) {
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clickable { selectedProgram = program },
-                            shape = RoundedCornerShape(16.dp)
+                            shape = RoundedCornerShape(16.dp),
+                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
                         ) {
                             Column(Modifier.padding(16.dp)) {
+                                Surface(
+                                    shape = RoundedCornerShape(999.dp),
+                                    color = MaterialTheme.colorScheme.primaryContainer
+                                ) {
+                                    Text(
+                                        program.category,
+                                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp),
+                                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                        style = MaterialTheme.typography.labelMedium
+                                    )
+                                }
+                                Spacer(Modifier.height(8.dp))
                                 Text(
                                     program.nameCn,
                                     style = MaterialTheme.typography.titleMedium
                                 )
-                                Spacer(Modifier.height(4.dp))
+                                Spacer(Modifier.height(3.dp))
                                 Text(
                                     program.name,
-                                    style = MaterialTheme.typography.bodySmall
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.secondary
                                 )
                                 Spacer(Modifier.height(8.dp))
                                 Text(
-                                    university.nameCn,
+                                    "${university.nameCn} · ${university.location}",
                                     color = MaterialTheme.colorScheme.secondary,
                                     style = MaterialTheme.typography.bodySmall
-                                )
-                                Spacer(Modifier.height(6.dp))
-                                Text(
-                                    program.category,
-                                    color = MaterialTheme.colorScheme.primary,
-                                    style = MaterialTheme.typography.labelMedium
                                 )
                             }
                         }
                     }
                 }
+            }
+        }
             }
         }
     }
@@ -1469,12 +1845,14 @@ fun QuickCard(
 ) {
     Card(
         modifier = modifier.clickable(onClick = onClick),
-        shape = RoundedCornerShape(16.dp)
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
     ) {
         Column(Modifier.padding(16.dp)) {
             Text(title, style = MaterialTheme.typography.titleMedium)
             Spacer(Modifier.height(6.dp))
-            Text(subtitle, style = MaterialTheme.typography.bodySmall)
+            Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
         }
     }
 }
@@ -1491,22 +1869,36 @@ fun PostCard(
         modifier = Modifier
             .fillMaxWidth()
             .clickable(onClick = onClick),
-        shape = RoundedCornerShape(16.dp)
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
     ) {
         Column(Modifier.padding(16.dp)) {
-            Text(
-                category,
-                color = MaterialTheme.colorScheme.primary,
-                style = MaterialTheme.typography.labelMedium
-            )
+            Surface(
+                shape = RoundedCornerShape(999.dp),
+                color = MaterialTheme.colorScheme.primaryContainer
+            ) {
+                Text(
+                    category,
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp),
+                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                    style = MaterialTheme.typography.labelMedium
+                )
+            }
 
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(10.dp))
 
-            Text(title, style = MaterialTheme.typography.titleMedium)
+            Text(title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
 
             Spacer(Modifier.height(6.dp))
 
-            Text(description, style = MaterialTheme.typography.bodyMedium)
+            Text(
+                description,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
         }
     }
 }

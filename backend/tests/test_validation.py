@@ -59,13 +59,13 @@ def test_invalid_email_addresses_are_rejected(email):
         registration(email=email)
 
 
-@pytest.mark.parametrize("password", ["", " " * 8, "a" * 7, "a" * 65])
+@pytest.mark.parametrize("password", ["", " " * 6, "a" * 5, "a" * 21])
 def test_invalid_passwords_are_rejected(password):
     with pytest.raises(ValidationError):
         registration(password=password)
 
 
-@pytest.mark.parametrize("password", ["a" * 8, "a" * 64])
+@pytest.mark.parametrize("password", ["a" * 6, "a" * 20])
 def test_password_length_boundaries_are_inclusive(password):
     assert registration(password=password).password.get_secret_value() == password
 
@@ -94,9 +94,9 @@ def test_password_rejects_unpaired_unicode_surrogate_before_hashing():
 
 
 def test_length_limits_match_android_utf16_strings():
-    assert registration(username="😀", password="😀" * 4).username == "😀"
-    assert registration(username="😀" * 10, password="😀" * 32).username == "😀" * 10
+    assert registration(username="😀", password="😀" * 3).username == "😀"
+    assert registration(username="😀" * 10, password="😀" * 10).username == "😀" * 10
     with pytest.raises(ValidationError):
         registration(username="😀" * 11)
     with pytest.raises(ValidationError):
-        registration(password="😀" * 33)
+        registration(password="😀" * 11)

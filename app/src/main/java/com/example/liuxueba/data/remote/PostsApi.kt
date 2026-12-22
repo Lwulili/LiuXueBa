@@ -3,6 +3,7 @@ package com.example.liuxueba.data.remote
 import com.google.gson.annotations.SerializedName
 import retrofit2.Response
 import retrofit2.http.Body
+import retrofit2.http.DELETE
 import retrofit2.http.GET
 import retrofit2.http.Header
 import retrofit2.http.POST
@@ -29,6 +30,12 @@ interface PostsApi {
         @Header("Authorization") authorization: String,
         @Body request: CreatePostRequestDto
     ): Response<PostDto>
+
+    @DELETE("posts/{id}")
+    suspend fun deletePost(
+        @Path("id") id: String,
+        @Header("Authorization") authorization: String
+    ): Response<Unit>
 
     @GET("posts/interactions")
     suspend fun interactions(@Header("Authorization") authorization: String): Response<InteractionSummaryDto>
@@ -64,6 +71,7 @@ data class PostDto(
     val title: String? = null,
     val content: String? = null,
     val category: String? = null,
+    @SerializedName("author_id") val authorId: String? = null,
     @SerializedName("author_nickname") val authorNickname: String? = null,
     val likes: Int? = null,
     @SerializedName("created_at") val createdAt: String? = null

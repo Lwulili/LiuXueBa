@@ -1,5 +1,6 @@
 package com.example.liuxueba.ui.auth
 
+import com.example.liuxueba.domain.auth.AuthFailure
 import com.example.liuxueba.domain.auth.AuthValidationError
 import com.example.liuxueba.domain.auth.AuthValidator
 

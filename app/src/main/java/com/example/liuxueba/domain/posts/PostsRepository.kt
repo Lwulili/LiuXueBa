@@ -4,6 +4,7 @@ interface PostsRepository {
     suspend fun listPosts(): List<CommunityPost>
     suspend fun getPost(id: String): CommunityPost
     suspend fun createPost(title: String, content: String, category: String): CommunityPost
+    suspend fun deletePost(id: String)
     suspend fun listComments(postId: String): List<CommunityComment>
     suspend fun createComment(postId: String, content: String): CommunityComment
     suspend fun interactionSummary(): InteractionSummary

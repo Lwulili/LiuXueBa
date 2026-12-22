@@ -37,10 +37,10 @@ class AuthValidatorTest {
 
     @Test
     fun passwordLengthLimitsAreInclusive() {
-        listOf(8, 64).forEach { length ->
+        listOf(6, 20).forEach { length ->
             assertTrue(AuthValidator.validateLogin("a@example.com", "a".repeat(length)).isValid)
         }
-        listOf(7, 65).forEach { length ->
+        listOf(5, 21).forEach { length ->
             assertEquals(AuthValidationError.PASSWORD_LENGTH,
                 AuthValidator.validateLogin("a@example.com", "a".repeat(length)).password)
         }

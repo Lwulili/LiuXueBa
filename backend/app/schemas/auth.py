@@ -42,8 +42,8 @@ class LoginRequest(BaseModel):
     @classmethod
     def validate_password(cls, value: SecretStr) -> SecretStr:
         password = value.get_secret_value()
-        if not password.strip() or not 8 <= _android_length(password) <= 64:
-            raise ValueError("密码需要 8—64 个字符")
+        if not password.strip() or not 6 <= _android_length(password) <= 20:
+            raise ValueError("密码需要 6—20 个字符")
         return value
 
 

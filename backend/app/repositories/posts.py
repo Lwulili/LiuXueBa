@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 from uuid import UUID
 
 from sqlalchemy import select
@@ -40,6 +42,14 @@ class PostRepository:
             raise
         return post
 
+    def delete(self, post: Post) -> None:
+        try:
+            self.session.delete(post)
+            self.session.commit()
+        except SQLAlchemyError:
+            self.session.rollback()
+            raise
+
     def list_by_author(self, author_id: UUID) -> list[Post]:
         statement = (
             select(Post).options(joinedload(Post.author)).where(Post.author_id == author_id)
@@ -52,7 +62,8 @@ class PostRepository:
 
         statement = (
             select(Post).join(PostFavorite, PostFavorite.post_id == Post.id)
-            .options(joinedload(Post.author)).where(PostFavorite.user_id == user_id)
+            .options(joinedload(Post.author))
+            .where(PostFavorite.user_id == user_id, Post.is_hidden.is_(False))
             .order_by(Post.created_at.desc(), Post.id.desc())
         )
         return list(self.session.scalars(statement).all())

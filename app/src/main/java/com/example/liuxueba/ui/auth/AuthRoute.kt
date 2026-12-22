@@ -1,6 +1,13 @@
 package com.example.liuxueba.ui.auth
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -8,6 +15,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.res.stringResource
 import com.example.liuxueba.R
+import com.example.liuxueba.ui.theme.AppBackgroundLayer
 
 /** Connects stateless screens to their state holder and handles navigation within authentication. */
 @Composable
@@ -37,34 +45,48 @@ fun AuthRoute(viewModel: AuthViewModel, onExit: () -> Unit) {
     }
     BackHandler(onBack = onBack)
 
-    when (state.page) {
-        AuthPage.LOGIN -> LoginPage(
-            state = state.login,
-            onEmailChange = viewModel::updateLoginEmail,
-            onPasswordChange = viewModel::updateLoginPassword,
-            onTogglePasswordVisibility = viewModel::toggleLoginPasswordVisibility,
-            onSubmit = {
-                if (state.login.canSubmit) submit(AuthPage.LOGIN) else viewModel.submitLogin()
+    AppBackgroundLayer {
+        AnimatedContent(
+            targetState = state.page,
+            transitionSpec = {
+                val forward = targetState == AuthPage.REGISTRATION
+                (fadeIn(tween(200)) + slideInHorizontally(tween(220)) { w -> if (forward) w / 8 else -w / 8 })
+                    .togetherWith(
+                        fadeOut(tween(150)) + slideOutHorizontally(tween(180)) { w -> if (forward) -w / 10 else w / 10 }
+                    )
             },
-            onRegisterClick = viewModel::showRegistration,
-            onBack = onBack,
-            isSubmitting = state.isSubmitting
-        )
-        AuthPage.REGISTRATION -> RegisterPage(
-            state = state.registration,
-            onUsernameChange = viewModel::updateRegistrationUsername,
-            onEmailChange = viewModel::updateRegistrationEmail,
-            onPasswordChange = viewModel::updateRegistrationPassword,
-            onConfirmationChange = viewModel::updateRegistrationConfirmation,
-            onTogglePasswordVisibility = viewModel::toggleRegistrationPasswordVisibility,
-            onToggleConfirmationVisibility = viewModel::toggleRegistrationConfirmationVisibility,
-            onSubmit = {
-                if (state.registration.canSubmit) submit(AuthPage.REGISTRATION) else viewModel.submitRegistration()
-            },
-            onLoginClick = viewModel::showLogin,
-            onBack = onBack,
-            isSubmitting = state.isSubmitting
-        )
+            label = "authPageTransition"
+        ) { page ->
+            when (page) {
+                AuthPage.LOGIN -> LoginPage(
+                    state = state.login,
+                    onEmailChange = viewModel::updateLoginEmail,
+                    onPasswordChange = viewModel::updateLoginPassword,
+                    onTogglePasswordVisibility = viewModel::toggleLoginPasswordVisibility,
+                    onSubmit = {
+                        if (state.login.canSubmit) submit(AuthPage.LOGIN) else viewModel.submitLogin()
+                    },
+                    onRegisterClick = viewModel::showRegistration,
+                    onBack = onBack,
+                    isSubmitting = state.isSubmitting
+                )
+                AuthPage.REGISTRATION -> RegisterPage(
+                    state = state.registration,
+                    onUsernameChange = viewModel::updateRegistrationUsername,
+                    onEmailChange = viewModel::updateRegistrationEmail,
+                    onPasswordChange = viewModel::updateRegistrationPassword,
+                    onConfirmationChange = viewModel::updateRegistrationConfirmation,
+                    onTogglePasswordVisibility = viewModel::toggleRegistrationPasswordVisibility,
+                    onToggleConfirmationVisibility = viewModel::toggleRegistrationConfirmationVisibility,
+                    onSubmit = {
+                        if (state.registration.canSubmit) submit(AuthPage.REGISTRATION) else viewModel.submitRegistration()
+                    },
+                    onLoginClick = viewModel::showLogin,
+                    onBack = onBack,
+                    isSubmitting = state.isSubmitting
+                )
+            }
+        }
     }
 
     state.notice?.let { notice ->

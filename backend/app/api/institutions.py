@@ -20,7 +20,19 @@ def list_institutions(
     statement = select(University).options(joinedload(University.programs)).order_by(University.name_cn)
     if keyword and keyword.strip():
         value = f"%{keyword.strip()}%"
-        statement = statement.where(or_(University.name.ilike(value), University.name_cn.ilike(value)))
+        statement = statement.where(
+            or_(
+                University.name.ilike(value),
+                University.name_cn.ilike(value),
+                University.programs.any(
+                    or_(
+                        Program.name.ilike(value),
+                        Program.name_cn.ilike(value),
+                        Program.category.ilike(value),
+                    )
+                ),
+            )
+        )
     return list(session.scalars(statement).unique().all())
 
 

@@ -39,6 +39,19 @@ class RemotePostsRepository(
             .toDomain()
     }
 
+    override suspend fun deletePost(id: String): Unit = request {
+        val response = api.deletePost(id, bearerToken())
+        if (!response.isSuccessful) {
+            response.errorBody()?.close()
+            throw PostsRepositoryException(when (response.code()) {
+                401 -> "登录状态已失效，请重新登录"
+                403 -> "无权删除他人的帖子"
+                404 -> "帖子不存在或已被删除"
+                else -> "删除帖子失败，请稍后重试"
+            })
+        }
+    }
+
     override suspend fun listComments(postId: String): List<CommunityComment> = request {
         api.listComments(postId).requireBody().map { it.toDomain() }
     }
@@ -115,7 +128,8 @@ class RemotePostsRepository(
             category = required(category),
             likes = likes ?: 0,
             authorNickname = required(authorNickname),
-            createdAt = required(createdAt)
+            createdAt = required(createdAt),
+            authorId = authorId.orEmpty()
         )
     }
 

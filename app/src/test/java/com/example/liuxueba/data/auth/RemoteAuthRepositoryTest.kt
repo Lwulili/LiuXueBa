@@ -96,11 +96,15 @@ class RemoteAuthRepositoryTest {
         server.enqueue(MockResponse().setBody(userJson))
         repository.login("student@example.com", "study2026")
         assertEquals("signed-token", store.token)
+        server.takeRequest()
+        server.takeRequest()
 
         server.enqueue(MockResponse().setBody(userJson))
         val restored = repository.restoreSession()
         assertEquals("user-123", restored?.user?.id)
-        assertEquals("Bearer signed-token", server.takeRequest().getHeader("Authorization"))
+        val restoreRequest = server.takeRequest()
+        assertEquals("/auth/me", restoreRequest.path)
+        assertEquals("Bearer signed-token", restoreRequest.getHeader("Authorization"))
     }
 
     @Test

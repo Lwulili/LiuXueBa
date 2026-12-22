@@ -3,36 +3,315 @@
     "name": "University of Oxford",
     "name_cn": "牛津大学",
     "location": "英国 · 牛津",
-    "description": "英国研究型大学，演示资料覆盖计算机与经济学方向。",
+    "description": "英国历史最悠久的研究型大学，在计算机科学、经济学、法学与人文社科领域享有盛誉。",
     "source_url": "https://www.ox.ac.uk/",
     "verified_on": "2026-01-15",
     "programs": [
-      {"name": "MSc Computer Science", "name_cn": "计算机科学硕士", "category": "计算机与信息技术", "degree_level": "硕士", "duration": "1年", "tuition": "以官网当年公布为准", "ielts": "总分 7.5，单项不低于 7.0", "academic_requirement": "相关专业本科，具体以官网要求为准", "source_url": "https://www.cs.ox.ac.uk/admissions/graduate/", "verified_on": "2026-01-15"},
-      {"name": "MSc Financial Economics", "name_cn": "金融经济学硕士", "category": "经济与金融", "degree_level": "硕士", "duration": "9个月", "tuition": "以官网当年公布为准", "ielts": "总分 7.5，单项不低于 7.0", "academic_requirement": "经济、金融或相关专业本科，具体以官网要求为准", "source_url": "https://www.sbs.ox.ac.uk/programmes/graduate/", "verified_on": "2026-01-15"}
+      {"name": "MSc Computer Science", "name_cn": "计算机科学硕士", "category": "计算机与信息技术", "degree_level": "硕士", "duration": "1年", "tuition": "以官网当年公布为准", "ielts": "总分 7.5，单项不低于 7.0", "academic_requirement": "计算机或数学相关本科，一等荣誉学位或同等成绩", "source_url": "https://www.cs.ox.ac.uk/admissions/graduate/", "verified_on": "2026-01-15"},
+      {"name": "MSc Financial Economics", "name_cn": "金融经济学硕士", "category": "经济与金融", "degree_level": "硕士", "duration": "9个月", "tuition": "以官网当年公布为准", "ielts": "总分 7.5，单项不低于 7.0", "academic_requirement": "经济、金融或强定量背景本科，需提交 GMAT/GRE", "source_url": "https://www.sbs.ox.ac.uk/programmes/degrees/mfe", "verified_on": "2026-01-15"}
     ]
   },
   {
     "name": "University of Cambridge",
     "name_cn": "剑桥大学",
     "location": "英国 · 剑桥",
-    "description": "英国研究型大学，演示资料覆盖计算机与管理方向。",
+    "description": "世界顶尖书院制研究型大学，在自然科学、工程、计算机与管理领域实力雄厚。",
     "source_url": "https://www.cam.ac.uk/",
     "verified_on": "2026-01-15",
     "programs": [
-      {"name": "MPhil in Advanced Computer Science", "name_cn": "高级计算机科学硕士", "category": "计算机与信息技术", "degree_level": "硕士", "duration": "1年", "tuition": "以官网当年公布为准", "ielts": "总分 7.5，单项不低于 7.0", "academic_requirement": "计算机或相关专业本科，具体以官网要求为准", "source_url": "https://www.postgraduate.study.cam.ac.uk/", "verified_on": "2026-01-15"},
-      {"name": "MPhil in Management", "name_cn": "管理学硕士", "category": "商业与管理", "degree_level": "硕士", "duration": "1年", "tuition": "以官网当年公布为准", "ielts": "总分 7.5，单项不低于 7.0", "academic_requirement": "本科毕业，具体以官网要求为准", "source_url": "https://www.jbs.cam.ac.uk/masters-degrees/", "verified_on": "2026-01-15"}
+      {"name": "MPhil in Advanced Computer Science", "name_cn": "高级计算机科学硕士", "category": "计算机与信息技术", "degree_level": "硕士", "duration": "1年", "tuition": "以官网当年公布为准", "ielts": "总分 7.5，单项不低于 7.0", "academic_requirement": "计算机或相关专业本科，一等荣誉学位或同等绩点", "source_url": "https://www.postgraduate.study.cam.ac.uk/courses/directory/cscsmpacs", "verified_on": "2026-01-15"},
+      {"name": "MPhil in Management", "name_cn": "管理学硕士", "category": "商业与管理", "degree_level": "硕士", "duration": "1年", "tuition": "以官网当年公布为准", "ielts": "总分 7.5，单项不低于 7.0", "academic_requirement": "非商科背景优先，优秀本科成绩", "source_url": "https://www.jbs.cam.ac.uk/programmes/mphil-management/", "verified_on": "2026-01-15"}
     ]
   },
   {
     "name": "Imperial College London",
     "name_cn": "帝国理工学院",
     "location": "英国 · 伦敦",
-    "description": "以科学、工程、医学和商学研究见长，演示资料覆盖计算机与金融方向。",
+    "description": "专注于科学、工程、医学与商学的研究型大学，位于伦敦南肯辛顿核心区。",
     "source_url": "https://www.imperial.ac.uk/",
     "verified_on": "2026-01-15",
     "programs": [
-      {"name": "MSc Computing", "name_cn": "计算机硕士", "category": "计算机与信息技术", "degree_level": "硕士", "duration": "1年", "tuition": "以官网当年公布为准", "ielts": "总分 7.0，单项不低于 6.5", "academic_requirement": "计算机或相关专业本科，具体以官网要求为准", "source_url": "https://www.imperial.ac.uk/study/subjects/computing/", "verified_on": "2026-01-15"},
-      {"name": "MSc Finance", "name_cn": "金融学硕士", "category": "经济与金融", "degree_level": "硕士", "duration": "1年", "tuition": "以官网当年公布为准", "ielts": "总分 7.0，单项不低于 6.5", "academic_requirement": "定量背景本科，具体以官网要求为准", "source_url": "https://www.imperial.ac.uk/business-school/masters/", "verified_on": "2026-01-15"}
+      {"name": "MSc Computing", "name_cn": "计算机硕士", "category": "计算机与信息技术", "degree_level": "硕士", "duration": "1年", "tuition": "以官网当年公布为准", "ielts": "总分 7.0，单项不低于 6.5", "academic_requirement": "非计算机或相关理工科本科均可申请（转码友好）", "source_url": "https://www.imperial.ac.uk/study/courses/postgraduate-taught/computing/", "verified_on": "2026-01-15"},
+      {"name": "MSc Finance", "name_cn": "金融学硕士", "category": "经济与金融", "degree_level": "硕士", "duration": "1年", "tuition": "以官网当年公布为准", "ielts": "总分 7.0，单项不低于 6.5", "academic_requirement": "强定量背景本科，建议提交 GMAT/GRE", "source_url": "https://www.imperial.ac.uk/business-school/masters/finance/", "verified_on": "2026-01-15"},
+      {"name": "MSc Business Analytics", "name_cn": "商业分析硕士", "category": "数据与商业分析", "degree_level": "硕士", "duration": "1年", "tuition": "以官网当年公布为准", "ielts": "总分 7.0，单项不低于 6.5", "academic_requirement": "数学、统计、计算机或工程类本科，具备编程基础", "source_url": "https://www.imperial.ac.uk/business-school/masters/business-analytics/", "verified_on": "2026-01-15"}
+    ]
+  },
+  {
+    "name": "University College London",
+    "name_cn": "伦敦大学学院",
+    "location": "英国 · 伦敦",
+    "description": "伦敦大学联盟核心成员，学科门类齐全，在计算机、建筑、教育与生命科学领域领先。",
+    "source_url": "https://www.ucl.ac.uk/",
+    "verified_on": "2026-01-15",
+    "programs": [
+      {"name": "MSc Computer Science", "name_cn": "计算机科学硕士", "category": "计算机与信息技术", "degree_level": "硕士", "duration": "1年", "tuition": "以官网当年公布为准", "ielts": "总分 7.0，单项不低于 6.5", "academic_requirement": "适合非计算机专业但具备一定数学能力的本科生", "source_url": "https://www.ucl.ac.uk/prospective-students/graduate/taught-degrees/computer-science-msc", "verified_on": "2026-01-15"},
+      {"name": "MSc Data Science", "name_cn": "数据科学硕士", "category": "数据与商业分析", "degree_level": "硕士", "duration": "1年", "tuition": "以官网当年公布为准", "ielts": "总分 7.0，单项不低于 6.5", "academic_requirement": "统计、数学、计算机或相关定量专业本科", "source_url": "https://www.ucl.ac.uk/prospective-students/graduate/taught-degrees/data-science-msc", "verified_on": "2026-01-15"},
+      {"name": "MA Education", "name_cn": "教育学硕士", "category": "教育与人文社科", "degree_level": "硕士", "duration": "1年", "tuition": "以官网当年公布为准", "ielts": "总分 7.0，单项不低于 6.5", "academic_requirement": "相关专业本科，有教育实践经验更佳", "source_url": "https://www.ucl.ac.uk/prospective-students/graduate/taught-degrees/education-ma", "verified_on": "2026-01-15"}
+    ]
+  },
+  {
+    "name": "London School of Economics and Political Science",
+    "name_cn": "伦敦政治经济学院",
+    "location": "英国 · 伦敦",
+    "description": "世界顶尖社会科学研究型大学，以经济学、金融学、法学和公共政策闻名全球。",
+    "source_url": "https://www.lse.ac.uk/",
+    "verified_on": "2026-01-15",
+    "programs": [
+      {"name": "MSc Finance", "name_cn": "金融学硕士", "category": "经济与金融", "degree_level": "硕士", "duration": "10个月", "tuition": "以官网当年公布为准", "ielts": "总分 7.0，单项不低于 6.5", "academic_requirement": "优秀定量背景本科，通常需要 GMAT/GRE", "source_url": "https://www.lse.ac.uk/study-at-lse/graduate/msc-finance", "verified_on": "2026-01-15"},
+      {"name": "MSc Data Science", "name_cn": "数据科学硕士", "category": "数据与商业分析", "degree_level": "硕士", "duration": "1年", "tuition": "以官网当年公布为准", "ielts": "总分 7.0，单项不低于 6.5", "academic_requirement": "数学、统计、计算机或经济学定量方向本科", "source_url": "https://www.lse.ac.uk/study-at-lse/graduate/msc-data-science", "verified_on": "2026-01-15"}
+    ]
+  },
+  {
+    "name": "The University of Edinburgh",
+    "name_cn": "爱丁堡大学",
+    "location": "英国 · 爱丁堡",
+    "description": "苏格兰顶尖研究型大学，其信息学院在人工智能与自然语言处理领域位居欧洲前列。",
+    "source_url": "https://www.ed.ac.uk/",
+    "verified_on": "2026-01-15",
+    "programs": [
+      {"name": "MSc Artificial Intelligence", "name_cn": "人工智能硕士", "category": "计算机与信息技术", "degree_level": "硕士", "duration": "1年", "tuition": "以官网当年公布为准", "ielts": "总分 7.0，单项不低于 6.5", "academic_requirement": "计算机、人工智能或相关专业本科，具备扎实数学和编程基础", "source_url": "https://www.ed.ac.uk/studying/postgraduate/degrees/index.php?r=site/view&id=107", "verified_on": "2026-01-15"},
+      {"name": "MSc Business Analytics", "name_cn": "商业分析硕士", "category": "数据与商业分析", "degree_level": "硕士", "duration": "1年", "tuition": "以官网当年公布为准", "ielts": "总分 7.0，单项不低于 6.0", "academic_requirement": "商科、数学、工程或计算机相关本科", "source_url": "https://www.business-school.ed.ac.uk/msc/business-analytics", "verified_on": "2026-01-15"}
+    ]
+  },
+  {
+    "name": "The University of Manchester",
+    "name_cn": "曼彻斯特大学",
+    "location": "英国 · 曼彻斯特",
+    "description": "英国红砖大学代表与罗素集团成员，工科、计算机与商学院在国际雇主中认可度高。",
+    "source_url": "https://www.manchester.ac.uk/",
+    "verified_on": "2026-01-15",
+    "programs": [
+      {"name": "MSc Advanced Computer Science", "name_cn": "高级计算机科学硕士", "category": "计算机与信息技术", "degree_level": "硕士", "duration": "1年", "tuition": "以官网当年公布为准", "ielts": "总分 7.0，单项不低于 6.5", "academic_requirement": "计算机科学本科，至少 50% 为计算机核心课程", "source_url": "https://www.manchester.ac.uk/study/masters/courses/list/00566/msc-advanced-computer-science/", "verified_on": "2026-01-15"},
+      {"name": "MSc Management", "name_cn": "管理学硕士", "category": "商业与管理", "degree_level": "硕士", "duration": "1年", "tuition": "以官网当年公布为准", "ielts": "总分 7.0，单项不低于 6.5", "academic_requirement": "不限本科专业背景，择优录取", "source_url": "https://www.manchester.ac.uk/study/masters/courses/list/09941/msc-management/", "verified_on": "2026-01-15"}
+    ]
+  },
+  {
+    "name": "King's College London",
+    "name_cn": "伦敦国王学院",
+    "location": "英国 · 伦敦",
+    "description": "位于伦敦市中心的历史名校，在医学、法学、传媒、金融与计算机领域表现突出。",
+    "source_url": "https://www.kcl.ac.uk/",
+    "verified_on": "2026-01-15",
+    "programs": [
+      {"name": "MSc Advanced Computing", "name_cn": "高级计算硕士", "category": "计算机与信息技术", "degree_level": "硕士", "duration": "1年", "tuition": "以官网当年公布为准", "ielts": "总分 7.0，单项不低于 6.5", "academic_requirement": "计算机科学或相关学科高二等荣誉学位及以上", "source_url": "https://www.kcl.ac.uk/study/postgraduate-taught/courses/advanced-computing-msc", "verified_on": "2026-01-15"},
+      {"name": "MSc Digital Asset and Media Management", "name_cn": "数字资产与媒体管理硕士", "category": "传媒与文化", "degree_level": "硕士", "duration": "1年", "tuition": "以官网当年公布为准", "ielts": "总分 7.0，单项不低于 6.5", "academic_requirement": "传媒、人文、社科或管理类本科均可申请", "source_url": "https://www.kcl.ac.uk/study/postgraduate-taught/courses/digital-asset-and-media-management-ma", "verified_on": "2026-01-15"}
+    ]
+  },
+  {
+    "name": "University of Warwick",
+    "name_cn": "华威大学",
+    "location": "英国 · 考文垂",
+    "description": "英国顶尖研究型大学，华威商学院（WBS）与工程制造学院（WMG）极具就业竞争力。",
+    "source_url": "https://warwick.ac.uk/",
+    "verified_on": "2026-01-15",
+    "programs": [
+      {"name": "MSc Business Analytics", "name_cn": "商业分析硕士", "category": "数据与商业分析", "degree_level": "硕士", "duration": "1年", "tuition": "以官网当年公布为准", "ielts": "总分 7.0，单项不低于 6.0", "academic_requirement": "具备较强数学、统计或定量分析背景的本科生", "source_url": "https://www.wbs.ac.uk/courses/postgraduate/business-analytics/", "verified_on": "2026-01-15"},
+      {"name": "MSc Computer Science", "name_cn": "计算机科学硕士", "category": "计算机与信息技术", "degree_level": "硕士", "duration": "1年", "tuition": "以官网当年公布为准", "ielts": "总分 6.5，单项不低于 6.0", "academic_requirement": "计算机科学、数学或相关技术专业本科", "source_url": "https://warwick.ac.uk/study/postgraduate/courses/computerscience", "verified_on": "2026-01-15"}
+    ]
+  },
+  {
+    "name": "University of Bristol",
+    "name_cn": "布里斯托大学",
+    "location": "英国 · 布里斯托",
+    "description": "英国罗素集团成员，素有“工程王国”美誉，在航空航天、计算机与金融科技领域强势。",
+    "source_url": "https://www.bristol.ac.uk/",
+    "verified_on": "2026-01-15",
+    "programs": [
+      {"name": "MSc Computer Science (Conversion)", "name_cn": "计算机科学硕士（转专业）", "category": "计算机与信息技术", "degree_level": "硕士", "duration": "1年", "tuition": "以官网当年公布为准", "ielts": "总分 6.5，单项不低于 6.5", "academic_requirement": "面向非计算机背景本科生，需具备良好逻辑能力", "source_url": "https://www.bristol.ac.uk/study/postgraduate/taught/msc-computer-science-conversion/", "verified_on": "2026-01-15"},
+      {"name": "MSc Financial Technology with Data Science", "name_cn": "金融科技与数据科学硕士", "category": "经济与金融", "degree_level": "硕士", "duration": "1年", "tuition": "以官网当年公布为准", "ielts": "总分 6.5，单项不低于 6.5", "academic_requirement": "金融、数学、计算机或工程相关本科", "source_url": "https://www.bristol.ac.uk/study/postgraduate/taught/msc-financial-technology-with-data-science/", "verified_on": "2026-01-15"}
+    ]
+  },
+  {
+    "name": "University of Glasgow",
+    "name_cn": "格拉斯哥大学",
+    "location": "英国 · 格拉斯哥",
+    "description": "苏格兰四大古典大学之一，亚当·斯密商学院与计算科学学院广受国际学生欢迎。",
+    "source_url": "https://www.gla.ac.uk/",
+    "verified_on": "2026-01-15",
+    "programs": [
+      {"name": "MSc Computing Science", "name_cn": "计算科学硕士", "category": "计算机与信息技术", "degree_level": "硕士", "duration": "1年", "tuition": "以官网当年公布为准", "ielts": "总分 6.5，单项不低于 6.0", "academic_requirement": "计算机或软件工程相关专业本科", "source_url": "https://www.gla.ac.uk/postgraduate/taught/computingscience/", "verified_on": "2026-01-15"},
+      {"name": "MSc International Finance", "name_cn": "国际金融硕士", "category": "经济与金融", "degree_level": "硕士", "duration": "1年", "tuition": "以官网当年公布为准", "ielts": "总分 6.5，单项不低于 6.0", "academic_requirement": "金融、经济或会计相关本科", "source_url": "https://www.gla.ac.uk/postgraduate/taught/internationalfinance/", "verified_on": "2026-01-15"}
+    ]
+  },
+  {
+    "name": "University of Southampton",
+    "name_cn": "南安普顿大学",
+    "location": "英国 · 南安普顿",
+    "description": "英国罗素集团成员，电子与计算机科学学院（ECS）及海洋工程实力位列全英前列。",
+    "source_url": "https://www.southampton.ac.uk/",
+    "verified_on": "2026-01-15",
+    "programs": [
+      {"name": "MSc Software Engineering", "name_cn": "软件工程硕士", "category": "计算机与信息技术", "degree_level": "硕士", "duration": "1年", "tuition": "以官网当年公布为准", "ielts": "总分 6.5，单项不低于 6.0", "academic_requirement": "计算机、软件工程或相关理工科本科", "source_url": "https://www.southampton.ac.uk/courses/software-engineering-masters-msc", "verified_on": "2026-01-15"},
+      {"name": "MSc Electronic Engineering", "name_cn": "电子工程硕士", "category": "电子与工程", "degree_level": "硕士", "duration": "1年", "tuition": "以官网当年公布为准", "ielts": "总分 6.5，单项不低于 6.0", "academic_requirement": "电子、电气或通信工程本科", "source_url": "https://www.southampton.ac.uk/courses/electronic-engineering-masters-msc", "verified_on": "2026-01-15"}
+    ]
+  },
+  {
+    "name": "Massachusetts Institute of Technology",
+    "name_cn": "麻省理工学院",
+    "location": "美国 · 剑桥",
+    "description": "全球理工科与科技创新标杆，在人工智能、电气工程、金融工程与创业教育领域领先。",
+    "source_url": "https://www.mit.edu/",
+    "verified_on": "2026-01-15",
+    "programs": [
+      {"name": "Master of Business Analytics", "name_cn": "商业分析硕士", "category": "数据与商业分析", "degree_level": "硕士", "duration": "1年", "tuition": "以官网当年公布为准", "ielts": "总分 7.0 以上（或托福 100+）", "academic_requirement": "强数学、编程与数据分析背景，建议提交 GRE/GMAT", "source_url": "https://mitsloan.mit.edu/mban", "verified_on": "2026-01-15"},
+      {"name": "Master of Finance", "name_cn": "金融硕士", "category": "经济与金融", "degree_level": "硕士", "duration": "12—18个月", "tuition": "以官网当年公布为准", "ielts": "总分 7.0 以上（或托福 100+）", "academic_requirement": "优秀定量能力与金融兴趣，需提交 GMAT/GRE", "source_url": "https://mitsloan.mit.edu/mfin", "verified_on": "2026-01-15"}
+    ]
+  },
+  {
+    "name": "Stanford University",
+    "name_cn": "斯坦福大学",
+    "location": "美国 · 斯坦福",
+    "description": "毗邻硅谷的世界顶级研究型大学，在计算机科学、人工智能、电子工程与商科领域极负盛名。",
+    "source_url": "https://www.stanford.edu/",
+    "verified_on": "2026-01-15",
+    "programs": [
+      {"name": "MS in Computer Science", "name_cn": "计算机科学硕士", "category": "计算机与信息技术", "degree_level": "硕士", "duration": "1.5—2年", "tuition": "以官网当年公布为准", "ielts": "以托福 89+ 为主（具体以官网为准）", "academic_requirement": "计算机或强数学背景本科，突出科研或工程经历", "source_url": "https://www.cs.stanford.edu/admissions/masters", "verified_on": "2026-01-15"},
+      {"name": "MS in Electrical Engineering", "name_cn": "电子工程硕士", "category": "电子与工程", "degree_level": "硕士", "duration": "1.5—2年", "tuition": "以官网当年公布为准", "ielts": "以托福 89+ 为主（具体以官网为准）", "academic_requirement": "电子、物理、计算机或相关工程专业本科", "source_url": "https://ee.stanford.edu/admissions/ms", "verified_on": "2026-01-15"}
+    ]
+  },
+  {
+    "name": "Harvard University",
+    "name_cn": "哈佛大学",
+    "location": "美国 · 剑桥",
+    "description": "美国常春藤盟校代表，在数据科学、公共政策、法学、医学与人文社科领域全球领先。",
+    "source_url": "https://www.harvard.edu/",
+    "verified_on": "2026-01-15",
+    "programs": [
+      {"name": "SM in Data Science", "name_cn": "数据科学硕士", "category": "数据与商业分析", "degree_level": "硕士", "duration": "1.5年", "tuition": "以官网当年公布为准", "ielts": "总分 7.0 以上（或托福 100+）", "academic_requirement": "数学、统计与编程基础扎实，看重科研与项目背景", "source_url": "https://seas.harvard.edu/applied-computation/graduate-program/masters-data-science", "verified_on": "2026-01-15"},
+      {"name": "Ed.M. in Education Policy and Analysis", "name_cn": "教育政策与分析硕士", "category": "教育与人文社科", "degree_level": "硕士", "duration": "1年", "tuition": "以官网当年公布为准", "ielts": "总分 7.5 以上（或托福 104+）", "academic_requirement": "不限本科专业，重视教育实践与领导力经历", "source_url": "https://www.gse.harvard.edu/degrees/masters", "verified_on": "2026-01-15"}
+    ]
+  },
+  {
+    "name": "Carnegie Mellon University",
+    "name_cn": "卡内基梅隆大学",
+    "location": "美国 · 匹兹堡",
+    "description": "全球计算机科学与人工智能重镇，软件工程、人机交互与机器人项目享誉业界。",
+    "source_url": "https://www.cmu.edu/",
+    "verified_on": "2026-01-15",
+    "programs": [
+      {"name": "MS in Computer Science", "name_cn": "计算机科学硕士", "category": "计算机与信息技术", "degree_level": "硕士", "duration": "1.5年", "tuition": "以官网当年公布为准", "ielts": "总分 7.5（或托福 100+）", "academic_requirement": "极强计算机与数学功底，需提交 GRE", "source_url": "https://csd.cmu.edu/academics/masters/overview", "verified_on": "2026-01-15"},
+      {"name": "Master of Software Engineering", "name_cn": "软件工程硕士", "category": "计算机与信息技术", "degree_level": "硕士", "duration": "16个月", "tuition": "以官网当年公布为准", "ielts": "总分 7.5（或托福 100+）", "academic_requirement": "计算机相关本科，有软件工程实习或开发经验更佳", "source_url": "https://mse.isri.cmu.edu/", "verified_on": "2026-01-15"}
+    ]
+  },
+  {
+    "name": "University of California, Berkeley",
+    "name_cn": "加州大学伯克利分校",
+    "location": "美国 · 伯克利",
+    "description": "美国顶尖公立研究型大学，在电子计算机工程、数据科学、金融工程与基础学科领域居全球前列。",
+    "source_url": "https://www.berkeley.edu/",
+    "verified_on": "2026-01-15",
+    "programs": [
+      {"name": "MEng in Electrical Engineering & Computer Sciences", "name_cn": "电子工程与计算机科学工程硕士", "category": "计算机与信息技术", "degree_level": "硕士", "duration": "1年", "tuition": "以官网当年公布为准", "ielts": "总分 7.0 以上（或托福 90+）", "academic_requirement": "计算机或电子工程本科，强调工程技术与团队领导力", "source_url": "https://eecs.berkeley.edu/academics/graduate/industry-programs/meng/", "verified_on": "2026-01-15"},
+      {"name": "Master of Financial Engineering", "name_cn": "金融工程硕士", "category": "经济与金融", "degree_level": "硕士", "duration": "1年", "tuition": "以官网当年公布为准", "ielts": "总分 7.0 以上（或托福 90+）", "academic_requirement": "强量化数学与编程能力，需提交 GRE/GMAT", "source_url": "https://mfe.haas.berkeley.edu/", "verified_on": "2026-01-15"}
+    ]
+  },
+  {
+    "name": "The University of Hong Kong",
+    "name_cn": "香港大学",
+    "location": "中国香港",
+    "description": "香港历史最悠久的研究型大学，国际化程度高，金融、计算机、法学与建筑优势显著。",
+    "source_url": "https://www.hku.hk/",
+    "verified_on": "2026-01-15",
+    "programs": [
+      {"name": "MSc in Computer Science", "name_cn": "计算机科学硕士", "category": "计算机与信息技术", "degree_level": "硕士", "duration": "1年", "tuition": "以官网当年公布为准", "ielts": "总分 6.0，单项不低于 5.5", "academic_requirement": "计算机或相关理工科本科，择优录取", "source_url": "https://www.msc-cs.hku.hk/", "verified_on": "2026-01-15"},
+      {"name": "Master of Finance", "name_cn": "金融学硕士", "category": "经济与金融", "degree_level": "硕士", "duration": "1年", "tuition": "以官网当年公布为准", "ielts": "总分 6.0，单项不低于 5.5", "academic_requirement": "金融、经济或定量背景本科，有相关实习优先", "source_url": "https://masters.hkubs.hku.hk/programme/master-of-finance/", "verified_on": "2026-01-15"},
+      {"name": "MSc in Business Analytics", "name_cn": "商业分析硕士", "category": "数据与商业分析", "degree_level": "硕士", "duration": "1年", "tuition": "以官网当年公布为准", "ielts": "总分 6.0，单项不低于 5.5", "academic_requirement": "商科、统计、数学或计算机相关本科", "source_url": "https://masters.hkubs.hku.hk/programme/master-of-science-in-business-analytics/", "verified_on": "2026-01-15"}
+    ]
+  },
+  {
+    "name": "The Chinese University of Hong Kong",
+    "name_cn": "香港中文大学",
+    "location": "中国香港",
+    "description": "亚洲顶尖书院制综合大学，在计算机视觉、金融科技、传媒与商科领域学术声誉极高。",
+    "source_url": "https://www.cuhk.edu.hk/",
+    "verified_on": "2026-01-15",
+    "programs": [
+      {"name": "MSc in Computer Science", "name_cn": "计算机科学硕士", "category": "计算机与信息技术", "degree_level": "硕士", "duration": "1年", "tuition": "以官网当年公布为准", "ielts": "总分 6.5", "academic_requirement": "计算机、电子工程或相关专业本科", "source_url": "https://www.cse.cuhk.edu.hk/academics/msc/", "verified_on": "2026-01-15"},
+      {"name": "MSc in Information Engineering", "name_cn": "信息工程硕士", "category": "电子与工程", "degree_level": "硕士", "duration": "1年", "tuition": "以官网当年公布为准", "ielts": "总分 6.5", "academic_requirement": "信息工程、通信、计算机或电子相关本科", "source_url": "https://www.ie.cuhk.edu.hk/programmes/msc/", "verified_on": "2026-01-15"}
+    ]
+  },
+  {
+    "name": "The Hong Kong University of Science and Technology",
+    "name_cn": "香港科技大学",
+    "location": "中国香港",
+    "description": "以科技与商科著称的亚洲名校，大数据科技、人工智能与金融分析项目深受业界认可。",
+    "source_url": "https://hkust.edu.hk/",
+    "verified_on": "2026-01-15",
+    "programs": [
+      {"name": "MSc in Big Data Technology", "name_cn": "大数据科技硕士", "category": "数据与商业分析", "degree_level": "硕士", "duration": "1年", "tuition": "以官网当年公布为准", "ielts": "总分 6.5，单项不低于 5.5", "academic_requirement": "计算机、数据科学、数学或相关理工科本科", "source_url": "https://bdt.hkust.edu.hk/", "verified_on": "2026-01-15"},
+      {"name": "MSc in Information Technology", "name_cn": "信息技术硕士", "category": "计算机与信息技术", "degree_level": "硕士", "duration": "1年", "tuition": "以官网当年公布为准", "ielts": "总分 6.5，单项不低于 5.5", "academic_requirement": "计算机科学、工程或相关本科", "source_url": "https://msit.hkust.edu.hk/", "verified_on": "2026-01-15"}
+    ]
+  },
+  {
+    "name": "National University of Singapore",
+    "name_cn": "新加坡国立大学",
+    "location": "新加坡",
+    "description": "亚洲顶尖综合研究型大学，计算机学院与商学院在亚太地区就业竞争力极强。",
+    "source_url": "https://www.nus.edu.sg/",
+    "verified_on": "2026-01-15",
+    "programs": [
+      {"name": "Master of Computing", "name_cn": "计算机硕士", "category": "计算机与信息技术", "degree_level": "硕士", "duration": "1.5年", "tuition": "以官网当年公布为准", "ielts": "总分 6.0 以上（具体方向以官网为准）", "academic_requirement": "计算机相关本科，另设 General Track 面向非计算机背景", "source_url": "https://www.comp.nus.edu.sg/programmes/pg/mcs/", "verified_on": "2026-01-15"},
+      {"name": "MSc in Business Analytics", "name_cn": "商业分析硕士", "category": "数据与商业分析", "degree_level": "硕士", "duration": "1年", "tuition": "以官网当年公布为准", "ielts": "总分 6.0 以上（建议 7.0+）", "academic_requirement": "商业、经济、计算机、数学或工程相关本科，需 GRE/GMAT", "source_url": "https://msba.nus.edu.sg/", "verified_on": "2026-01-15"}
+    ]
+  },
+  {
+    "name": "Nanyang Technological University",
+    "name_cn": "南洋理工大学",
+    "location": "新加坡",
+    "description": "新加坡领先的理工科与综合研究型大学，在人工智能、材料工程、通信与金融科技实力出众。",
+    "source_url": "https://www.ntu.edu.sg/",
+    "verified_on": "2026-01-15",
+    "programs": [
+      {"name": "MSc in Artificial Intelligence", "name_cn": "人工智能硕士", "category": "计算机与信息技术", "degree_level": "硕士", "duration": "1年", "tuition": "以官网当年公布为准", "ielts": "总分 6.5", "academic_requirement": "计算机、电子、数学或相关理工科本科", "source_url": "https://www.ntu.edu.sg/education/graduate-programme/master-of-science-in-artificial-intelligence", "verified_on": "2026-01-15"},
+      {"name": "MSc in Financial Technology", "name_cn": "金融科技硕士", "category": "经济与金融", "degree_level": "硕士", "duration": "1年", "tuition": "以官网当年公布为准", "ielts": "总分 6.5", "academic_requirement": "商科、计算机、数学或工程相关定量背景本科", "source_url": "https://www.ntu.edu.sg/education/graduate-programme/master-of-science-in-financial-technology", "verified_on": "2026-01-15"}
+    ]
+  },
+  {
+    "name": "The University of Melbourne",
+    "name_cn": "墨尔本大学",
+    "location": "澳大利亚 · 墨尔本",
+    "description": "澳洲八校联盟核心成员，学术声誉长期稳居澳洲前列，信息技术与商科项目成熟。",
+    "source_url": "https://www.unimelb.edu.au/",
+    "verified_on": "2026-01-15",
+    "programs": [
+      {"name": "Master of Information Technology", "name_cn": "信息技术硕士", "category": "计算机与信息技术", "degree_level": "硕士", "duration": "2年", "tuition": "以官网当年公布为准", "ielts": "总分 6.5，单项不低于 6.0", "academic_requirement": "任意专业本科，含至少一门编程课程即可申请", "source_url": "https://study.unimelb.edu.au/find/courses/graduate/master-of-information-technology/", "verified_on": "2026-01-15"},
+      {"name": "Master of Finance", "name_cn": "金融学硕士", "category": "经济与金融", "degree_level": "硕士", "duration": "2年", "tuition": "以官网当年公布为准", "ielts": "总分 6.5，单项不低于 6.0", "academic_requirement": "金融或商科相关本科，具体绩点以官网为准", "source_url": "https://study.unimelb.edu.au/find/courses/graduate/master-of-finance/", "verified_on": "2026-01-15"}
+    ]
+  },
+  {
+    "name": "The University of Sydney",
+    "name_cn": "悉尼大学",
+    "location": "澳大利亚 · 悉尼",
+    "description": "澳大利亚历史最悠久的大学，在商科、计算机科学、传媒与医学领域广受中国留学生青睐。",
+    "source_url": "https://www.sydney.edu.au/",
+    "verified_on": "2026-01-15",
+    "programs": [
+      {"name": "Master of Computer Science", "name_cn": "计算机科学硕士", "category": "计算机与信息技术", "degree_level": "硕士", "duration": "2年", "tuition": "以官网当年公布为准", "ielts": "总分 6.5，单项不低于 6.0", "academic_requirement": "计算机或相关理工科专业本科", "source_url": "https://www.sydney.edu.au/courses/courses/pc/master-of-computer-science.html", "verified_on": "2026-01-15"},
+      {"name": "Master of Commerce", "name_cn": "商学硕士", "category": "商业与管理", "degree_level": "硕士", "duration": "2年", "tuition": "以官网当年公布为准", "ielts": "总分 7.0，单项不低于 6.0", "academic_requirement": "不限本科背景，涵盖金融、数据分析与市场营销等方向", "source_url": "https://www.sydney.edu.au/courses/courses/pc/master-of-commerce.html", "verified_on": "2026-01-15"}
+    ]
+  },
+  {
+    "name": "University of Toronto",
+    "name_cn": "多伦多大学",
+    "location": "加拿大 · 多伦多",
+    "description": "加拿大排名第一的研究型大学，深度学习发源地之一，计算机与金融工程科研实力顶尖。",
+    "source_url": "https://www.utoronto.ca/",
+    "verified_on": "2026-01-15",
+    "programs": [
+      {"name": "MSc in Applied Computing", "name_cn": "应用计算硕士", "category": "计算机与信息技术", "degree_level": "硕士", "duration": "16个月", "tuition": "以官网当年公布为准", "ielts": "总分 7.0，单项不低于 6.5", "academic_requirement": "计算机科学、数学或相关专业本科，含 8 个月带薪实习", "source_url": "https://mscac.utoronto.ca/", "verified_on": "2026-01-15"},
+      {"name": "Master of Financial Economics", "name_cn": "金融经济学硕士", "category": "经济与金融", "degree_level": "硕士", "duration": "16个月", "tuition": "以官网当年公布为准", "ielts": "总分 7.0，单项不低于 6.5", "academic_requirement": "经济、金融或强数学背景本科，需提交 GRE/GMAT", "source_url": "https://www.economics.utoronto.ca/index.php/index/mfe/", "verified_on": "2026-01-15"}
+    ]
+  },
+  {
+    "name": "The University of British Columbia",
+    "name_cn": "不列颠哥伦比亚大学",
+    "location": "加拿大 · 温哥华",
+    "description": "加拿大顶尖研究型大学，校园环境优美，数据科学、电子工程与商科就业表现优异。",
+    "source_url": "https://www.ubc.ca/",
+    "verified_on": "2026-01-15",
+    "programs": [
+      {"name": "Master of Data Science", "name_cn": "数据科学硕士", "category": "数据与商业分析", "degree_level": "硕士", "duration": "10个月", "tuition": "以官网当年公布为准", "ielts": "总分 7.0，单项不低于 6.5", "academic_requirement": "任意专业本科，需修过编程、概率统计与微积分先修课", "source_url": "https://masterdatascience.ubc.ca/", "verified_on": "2026-01-15"},
+      {"name": "MEng in Electrical and Computer Engineering", "name_cn": "电子与计算机工程硕士", "category": "电子与工程", "degree_level": "硕士", "duration": "1—2年", "tuition": "以官网当年公布为准", "ielts": "总分 6.5，单项不低于 6.0", "academic_requirement": "电子、电气或计算机工程本科", "source_url": "https://ece.ubc.ca/graduate/meng/", "verified_on": "2026-01-15"}
     ]
   }
 ]

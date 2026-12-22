@@ -13,17 +13,26 @@ import android.content.Context
 
 /** Production dependency assembly; presentation depends only on the domain interface. */
 object AppContainer {
+    @Volatile
+    private var sharedTokenStore: EncryptedTokenStore? = null
+
+    private fun tokenStore(context: Context): EncryptedTokenStore =
+        sharedTokenStore ?: synchronized(this) {
+            sharedTokenStore ?: EncryptedTokenStore(context.applicationContext).also {
+                sharedTokenStore = it
+            }
+        }
+
     fun authRepository(context: Context): AuthRepository {
-        val tokenStore = EncryptedTokenStore(context.applicationContext)
         return RemoteAuthRepository(
             ApiClient.createAuthApi(BuildConfig.API_BASE_URL),
-            tokenStore
+            tokenStore(context)
         )
     }
 
     fun postsRepository(context: Context): PostsRepository = RemotePostsRepository(
         ApiClient.createPostsApi(BuildConfig.API_BASE_URL),
-        EncryptedTokenStore(context.applicationContext)
+        tokenStore(context)
     )
 
     fun institutionRepository(): InstitutionRepository =

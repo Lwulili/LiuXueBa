@@ -7,7 +7,8 @@ data class CommunityPost(
     val category: String,
     val likes: Int,
     val authorNickname: String,
-    val createdAt: String
+    val createdAt: String,
+    val authorId: String = ""
 )
 
 data class CommunityComment(

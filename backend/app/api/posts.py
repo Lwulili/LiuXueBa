@@ -1,7 +1,7 @@
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, HTTPException, Query, status
+from fastapi import APIRouter, HTTPException, Query, Response, status
 
 from app.api.dependencies import CurrentUserDependency, SessionDependency
 from app.models.post import Post
@@ -98,3 +98,18 @@ def create_post(
         category=request.category,
     )
     return response(post, InteractionRepository(session).like_count(post.id))
+
+
+@router.delete("/{post_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_post(
+    post_id: UUID,
+    user: CurrentUserDependency,
+    session: SessionDependency,
+) -> Response:
+    post = session.get(Post, post_id)
+    if post is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="帖子不存在")
+    if post.author_id != user.id and user.role != "admin":
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="无权删除他人的帖子")
+    PostRepository(session).delete(post)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)

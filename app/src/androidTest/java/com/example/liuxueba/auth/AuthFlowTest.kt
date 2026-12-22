@@ -59,7 +59,7 @@ class AuthFlowTest {
         field("邮箱").performTextInput("invalid-email")
         compose.onNodeWithText("请输入有效的邮箱地址").assertExists()
         field("密码").performTextInput("short")
-        compose.onNodeWithText("密码需要 8—64 个字符").assertExists()
+        compose.onNodeWithText("密码需要 6—20 个字符").assertExists()
         compose.onNodeWithText("登录").performScrollTo().assertIsNotEnabled()
 
         field("邮箱").performScrollTo().performTextReplacement("student@example.com")

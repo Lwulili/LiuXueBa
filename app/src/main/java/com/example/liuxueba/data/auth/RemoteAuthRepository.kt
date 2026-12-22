@@ -33,8 +33,10 @@ class RemoteAuthRepository(private val api: AuthApi, private val tokenStore: Tok
     override suspend fun restoreSession(): AuthSession? {
         val accessToken = tokenStore.read()?.takeIf { it.isNotBlank() } ?: return null
         return try {
-            val user = api.currentUser("Bearer $accessToken").bodyOrThrow().toDomain()
-            AuthSession(user, accessToken, 0)
+            request {
+                val user = api.currentUser("Bearer $accessToken").bodyOrThrow().toDomain()
+                AuthSession(user, accessToken, 0)
+            }
         } catch (error: AuthException) {
             if (error.reason == AuthFailure.INVALID_CREDENTIALS || error.reason == AuthFailure.INVALID_INPUT) {
                 tokenStore.clear()

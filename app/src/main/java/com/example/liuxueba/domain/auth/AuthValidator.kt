@@ -77,7 +77,7 @@ object AuthValidator {
 
     private fun validatePassword(password: String): AuthValidationError? = when {
         password.isBlank() -> AuthValidationError.REQUIRED
-        password.length !in 8..64 -> AuthValidationError.PASSWORD_LENGTH
+        password.length !in 6..20 -> AuthValidationError.PASSWORD_LENGTH
         else -> null
     }
 }

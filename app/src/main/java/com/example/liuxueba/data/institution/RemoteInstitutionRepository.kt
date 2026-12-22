@@ -29,7 +29,10 @@ class RemoteInstitutionRepository(private val api: InstitutionsApi) : Institutio
     catch (_: IOException) { throw InstitutionRepositoryException("院校资料加载失败，请检查网络") }
 
     private fun <T> retrofit2.Response<T>.requireBody(): T {
-        if (!isSuccessful) throw InstitutionRepositoryException(if (code() == 404) "院校不存在" else "院校服务暂时不可用")
+        if (!isSuccessful) {
+            errorBody()?.close()
+            throw InstitutionRepositoryException(if (code() == 404) "院校不存在" else "院校服务暂时不可用")
+        }
         return body() ?: throw InstitutionRepositoryException("服务器未返回院校资料")
     }
 
@@ -46,6 +49,6 @@ class RemoteInstitutionRepository(private val api: InstitutionsApi) : Institutio
         sourceUrl = required(sourceUrl), verifiedOn = required(verifiedOn)
     )
 
-    private fun String?.required(): String = this?.takeIf(String::isNotBlank)
+    private fun required(value: String?): String = value?.takeIf(String::isNotBlank)
         ?: throw InstitutionRepositoryException("院校资料不完整")
 }
