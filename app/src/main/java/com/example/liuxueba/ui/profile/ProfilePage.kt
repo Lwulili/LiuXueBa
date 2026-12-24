@@ -8,6 +8,12 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Create
+import androidx.compose.material.icons.rounded.Email
+import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -18,6 +24,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -28,6 +37,10 @@ import com.example.liuxueba.domain.auth.AuthUser
 import com.example.liuxueba.domain.posts.CommunityComment
 import com.example.liuxueba.domain.posts.CommunityPost
 import com.example.liuxueba.domain.posts.PostsRepository
+import com.example.liuxueba.ui.theme.HeroGradientEnd
+import com.example.liuxueba.ui.theme.HeroGradientMid
+import com.example.liuxueba.ui.theme.HeroGradientStart
+import com.example.liuxueba.ui.theme.postCategoryColors
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
@@ -90,106 +103,124 @@ fun ProfilePage(
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.secondary
         )
-        Spacer(Modifier.height(20.dp))
+        Spacer(Modifier.height(18.dp))
 
         Card(
             modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(18.dp),
+            shape = RoundedCornerShape(20.dp),
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
         ) {
-            Column(Modifier.padding(20.dp)) {
-                if (user == null) {
-                    if (isRestoringSession) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            CircularProgressIndicator(modifier = Modifier.size(22.dp), strokeWidth = 2.dp)
-                            Spacer(Modifier.width(12.dp))
-                            Text("正在恢复登录状态…", color = MaterialTheme.colorScheme.secondary)
-                        }
-                    } else {
-                        Text("欢迎来到留学吧", style = MaterialTheme.typography.titleLarge)
-                        Spacer(Modifier.height(6.dp))
-                        Text(
-                            "登录后即可发布帖子、发表评论、点赞和收藏感兴趣的留学经验。",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.secondary
-                        )
-                        Spacer(Modifier.height(16.dp))
-                        Button(
-                            onClick = onLoginClick,
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(12.dp)
-                        ) {
-                            Text("登录 / 注册")
-                        }
-                    }
-                } else {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Box(
-                            modifier = Modifier
-                                .size(48.dp)
-                                .clip(CircleShape)
-                                .background(MaterialTheme.colorScheme.primaryContainer),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                text = user.nickname.firstOrNull()?.uppercase() ?: "U",
-                                style = MaterialTheme.typography.titleLarge,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer
+            Column {
+                // Vibrant gradient top accent strip
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(6.dp)
+                        .background(
+                            Brush.horizontalGradient(
+                                listOf(HeroGradientStart, HeroGradientMid, HeroGradientEnd)
                             )
-                        }
-                        Spacer(Modifier.width(14.dp))
-                        Column(Modifier.weight(1f)) {
+                        )
+                )
+                Column(Modifier.padding(20.dp)) {
+                    if (user == null) {
+                        if (isRestoringSession) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text(
-                                    stringResource(R.string.profile_greeting, user.nickname),
-                                    style = MaterialTheme.typography.titleLarge,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                                Spacer(Modifier.width(8.dp))
-                                Surface(
-                                    shape = RoundedCornerShape(999.dp),
-                                    color = MaterialTheme.colorScheme.primaryContainer
-                                ) {
-                                    Text(
-                                        text = if (user.role == "admin") "管理员" else "普通用户",
-                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
-                                        style = MaterialTheme.typography.labelMedium,
-                                        color = MaterialTheme.colorScheme.onPrimaryContainer
-                                    )
-                                }
+                                CircularProgressIndicator(modifier = Modifier.size(22.dp), strokeWidth = 2.dp)
+                                Spacer(Modifier.width(12.dp))
+                                Text("正在恢复登录状态…", color = MaterialTheme.colorScheme.secondary)
                             }
-                            Spacer(Modifier.height(4.dp))
+                        } else {
+                            Text("欢迎来到留学吧", style = MaterialTheme.typography.titleLarge)
+                            Spacer(Modifier.height(6.dp))
                             Text(
-                                "${user.username} · ${user.email}",
-                                style = MaterialTheme.typography.bodySmall,
+                                "登录后即可发布帖子、发表评论、点赞和收藏感兴趣的留学经验。",
+                                style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.secondary
                             )
+                            Spacer(Modifier.height(16.dp))
+                            Button(
+                                onClick = onLoginClick,
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(12.dp)
+                            ) {
+                                Text("登录 / 注册")
+                            }
                         }
-                    }
-                    Spacer(Modifier.height(16.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
-                        OutlinedButton(
-                            onClick = {
-                                onClearProfileError()
-                                showNicknameDialog = true
-                            },
-                            enabled = !isUpdatingProfile,
-                            modifier = Modifier.weight(1f),
-                            shape = RoundedCornerShape(12.dp)
-                        ) { Text(if (isUpdatingProfile) "保存中…" else "修改昵称") }
-                        OutlinedButton(
-                            onClick = onLogoutClick,
-                            modifier = Modifier.weight(1f),
-                            shape = RoundedCornerShape(12.dp)
-                        ) {
-                            Text(stringResource(R.string.profile_logout))
+                    } else {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Box(
+                                modifier = Modifier
+                                    .size(52.dp)
+                                    .clip(CircleShape)
+                                    .background(
+                                        Brush.linearGradient(
+                                            listOf(HeroGradientStart, HeroGradientMid)
+                                        )
+                                    ),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = user.nickname.firstOrNull()?.uppercase() ?: "U",
+                                    style = MaterialTheme.typography.titleLarge,
+                                    color = Color.White
+                                )
+                            }
+                            Spacer(Modifier.width(14.dp))
+                            Column(Modifier.weight(1f)) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text(
+                                        stringResource(R.string.profile_greeting, user.nickname),
+                                        style = MaterialTheme.typography.titleLarge,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Spacer(Modifier.width(8.dp))
+                                    val isAdmin = user.role == "admin"
+                                    Surface(
+                                        shape = RoundedCornerShape(999.dp),
+                                        color = if (isAdmin) Color(0xFFFFEDD5) else Color(0xFFDBEAFE)
+                                    ) {
+                                        Text(
+                                            text = if (isAdmin) "管理员" else "普通用户",
+                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                                            style = MaterialTheme.typography.labelMedium,
+                                            color = if (isAdmin) Color(0xFFC2410C) else Color(0xFF1D4ED8)
+                                        )
+                                    }
+                                }
+                                Spacer(Modifier.height(4.dp))
+                                Text(
+                                    "${user.username} · ${user.email}",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.secondary
+                                )
+                            }
                         }
-                    }
-                    profileError?.let {
-                        Spacer(Modifier.height(8.dp))
-                        Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                        Spacer(Modifier.height(16.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+                            FilledTonalButton(
+                                onClick = {
+                                    onClearProfileError()
+                                    showNicknameDialog = true
+                                },
+                                enabled = !isUpdatingProfile,
+                                modifier = Modifier.weight(1f),
+                                shape = RoundedCornerShape(12.dp)
+                            ) { Text(if (isUpdatingProfile) "保存中…" else "修改昵称") }
+                            OutlinedButton(
+                                onClick = onLogoutClick,
+                                modifier = Modifier.weight(1f),
+                                shape = RoundedCornerShape(12.dp)
+                            ) {
+                                Text(stringResource(R.string.profile_logout))
+                            }
+                        }
+                        profileError?.let {
+                            Spacer(Modifier.height(8.dp))
+                            Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                        }
                     }
                 }
             }
@@ -198,19 +229,31 @@ fun ProfilePage(
         Spacer(Modifier.height(24.dp))
         Text("我的功能", style = MaterialTheme.typography.titleLarge)
         Spacer(Modifier.height(12.dp))
+
+        data class MenuEntry(
+            val title: String,
+            val subtitle: String,
+            val icon: ImageVector,
+            val iconBg: Color,
+            val iconTint: Color
+        )
+
         listOf(
-            "我的帖子" to "查看你发布的社区经验与讨论",
-            "我的评论" to "回顾你参与过的帖子回复",
-            "我的收藏" to "快速打开收藏的干货帖子",
-            "账户设置" to "查看当前账号信息与身份",
-            "关于留学吧" to "版本说明与项目简介"
-        ).forEach { (item, subtitle) ->
+            MenuEntry("我的帖子", "查看你发布的社区经验与讨论", Icons.Rounded.Create, Color(0xFFDBEAFE), Color(0xFF1D4ED8)),
+            MenuEntry("我的评论", "回顾你参与过的帖子回复", Icons.Rounded.Email, Color(0xFFF3E8FF), Color(0xFF7E22CE)),
+            MenuEntry("我的收藏", "快速打开收藏的干货帖子", Icons.Rounded.Star, Color(0xFFFEF3C7), Color(0xFFD97706)),
+            MenuEntry("账户设置", "查看当前账号信息与身份", Icons.Rounded.Settings, Color(0xFFCCFBF1), Color(0xFF0F766E)),
+            MenuEntry("关于留学吧", "版本说明与项目简介", Icons.Rounded.Info, Color(0xFFFFE4E6), Color(0xFFE11D48))
+        ).forEach { entry ->
             ProfileItem(
-                title = item,
-                subtitle = subtitle,
+                title = entry.title,
+                subtitle = entry.subtitle,
+                icon = entry.icon,
+                iconBg = entry.iconBg,
+                iconTint = entry.iconTint,
                 onClick = {
-                    when (item) {
-                        "我的帖子", "我的评论", "我的收藏" -> openContent(item)
+                    when (entry.title) {
+                        "我的帖子", "我的评论", "我的收藏" -> openContent(entry.title)
                         "账户设置" -> if (user == null) onRequireLogin() else showAccountSettingsDialog = true
                         "关于留学吧" -> showAboutDialog = true
                     }
@@ -332,12 +375,19 @@ private fun NicknameDialog(
 }
 
 @Composable
-private fun ProfileItem(title: String, subtitle: String, onClick: () -> Unit = {}) {
+private fun ProfileItem(
+    title: String,
+    subtitle: String,
+    icon: ImageVector,
+    iconBg: Color,
+    iconTint: Color,
+    onClick: () -> Unit = {}
+) {
     Card(
         modifier = Modifier
             .fillMaxWidth()
             .padding(bottom = 10.dp),
-        shape = RoundedCornerShape(14.dp),
+        shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
     ) {
@@ -345,10 +395,19 @@ private fun ProfileItem(title: String, subtitle: String, onClick: () -> Unit = {
             modifier = Modifier
                 .fillMaxWidth()
                 .clickable(onClick = onClick)
-                .padding(horizontal = 16.dp, vertical = 14.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
+                .padding(horizontal = 14.dp, vertical = 13.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
+            Box(
+                modifier = Modifier
+                    .size(40.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(iconBg),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(icon, contentDescription = title, tint = iconTint, modifier = Modifier.size(20.dp))
+            }
+            Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
                 Text(title, style = MaterialTheme.typography.titleMedium)
                 Spacer(Modifier.height(2.dp))
@@ -385,13 +444,14 @@ private fun ContentDialog(
                     Text("暂无内容", color = MaterialTheme.colorScheme.secondary)
                 }
                 posts.forEach { post ->
+                    val (catBg, catFg) = postCategoryColors(post.category)
                     Surface(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(bottom = 10.dp)
                             .clickable { onPostClick(post) },
                         shape = RoundedCornerShape(12.dp),
-                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
                         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
                     ) {
                         Column(Modifier.padding(12.dp)) {
@@ -402,13 +462,13 @@ private fun ContentDialog(
                             ) {
                                 Surface(
                                     shape = RoundedCornerShape(999.dp),
-                                    color = MaterialTheme.colorScheme.primaryContainer
+                                    color = catBg
                                 ) {
                                     Text(
                                         post.category,
                                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
                                         style = MaterialTheme.typography.labelMedium,
-                                        color = MaterialTheme.colorScheme.onPrimaryContainer
+                                        color = catFg
                                     )
                                 }
                                 Text(
@@ -441,7 +501,7 @@ private fun ContentDialog(
                             .fillMaxWidth()
                             .padding(bottom = 10.dp),
                         shape = RoundedCornerShape(12.dp),
-                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
                         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
                     ) {
                         Column(Modifier.padding(12.dp)) {

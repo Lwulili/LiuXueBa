@@ -15,8 +15,8 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.dp
 
 /**
- * Minimalist, eye-friendly decorative background layer with soft ambient glows
- * and subtle geometric globe-arc accents.
+ * Clean, colorful pastel aurora background with soft multi-tone ambient glows
+ * and subtle geometric accents.
  */
 @Composable
 fun AppBackgroundLayer(
@@ -24,8 +24,6 @@ fun AppBackgroundLayer(
     content: @Composable BoxScope.() -> Unit
 ) {
     val bgColor = MaterialTheme.colorScheme.background
-    val primary = MaterialTheme.colorScheme.primary
-    val tertiary = MaterialTheme.colorScheme.tertiary
 
     Box(
         modifier = modifier
@@ -36,53 +34,81 @@ fun AppBackgroundLayer(
             val w = size.width
             val h = size.height
 
-            // Soft top-right ambient mist glow
+            // Top-right fresh ocean-blue aurora glow
             drawCircle(
                 brush = Brush.radialGradient(
-                    colors = listOf(primary.copy(alpha = 0.11f), Color.Transparent),
-                    center = Offset(w * 0.92f, h * 0.08f),
+                    colors = listOf(Color(0xFF3B82F6).copy(alpha = 0.16f), Color.Transparent),
+                    center = Offset(w * 0.90f, h * 0.06f),
                     radius = w * 0.85f
                 ),
                 radius = w * 0.85f,
-                center = Offset(w * 0.92f, h * 0.08f)
+                center = Offset(w * 0.90f, h * 0.06f)
             )
 
-            // Soft bottom-left warm-teal ambient mist glow
+            // Mid-left soft lavender-violet aurora glow
             drawCircle(
                 brush = Brush.radialGradient(
-                    colors = listOf(tertiary.copy(alpha = 0.08f), Color.Transparent),
-                    center = Offset(w * 0.08f, h * 0.88f),
-                    radius = w * 0.78f
+                    colors = listOf(Color(0xFF8B5CF6).copy(alpha = 0.11f), Color.Transparent),
+                    center = Offset(w * 0.05f, h * 0.38f),
+                    radius = w * 0.72f
                 ),
-                radius = w * 0.78f,
-                center = Offset(w * 0.08f, h * 0.88f)
+                radius = w * 0.72f,
+                center = Offset(w * 0.05f, h * 0.38f)
             )
 
-            // Minimalist concentric trajectory arcs (top-right)
+            // Bottom-right warm peach-coral glow
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(Color(0xFFFB923C).copy(alpha = 0.12f), Color.Transparent),
+                    center = Offset(w * 0.92f, h * 0.78f),
+                    radius = w * 0.76f
+                ),
+                radius = w * 0.76f,
+                center = Offset(w * 0.92f, h * 0.78f)
+            )
+
+            // Bottom-left fresh mint-teal glow
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(Color(0xFF14B8A6).copy(alpha = 0.12f), Color.Transparent),
+                    center = Offset(w * 0.12f, h * 0.92f),
+                    radius = w * 0.70f
+                ),
+                radius = w * 0.70f,
+                center = Offset(w * 0.12f, h * 0.92f)
+            )
+
+            // Subtle concentric globe trajectory rings (top-right)
             val arcCenter = Offset(w * 1.02f, h * 0.02f)
             val strokeWidth = 1.2.dp.toPx()
             listOf(
-                Triple(w * 0.42f, 0.075f, strokeWidth),
-                Triple(w * 0.62f, 0.055f, strokeWidth),
-                Triple(w * 0.82f, 0.035f, strokeWidth)
-            ).forEach { (radius, alpha, width) ->
+                Triple(w * 0.38f, Color(0xFF2563EB).copy(alpha = 0.09f), strokeWidth),
+                Triple(w * 0.58f, Color(0xFF7C3AED).copy(alpha = 0.065f), strokeWidth),
+                Triple(w * 0.78f, Color(0xFF0EA5E9).copy(alpha = 0.045f), strokeWidth)
+            ).forEach { (radius, color, width) ->
                 drawCircle(
-                    color = primary.copy(alpha = alpha),
+                    color = color,
                     radius = radius,
                     center = arcCenter,
                     style = Stroke(width = width)
                 )
             }
 
-            // Delicate minimalist dot accent (bottom-right)
+            // Minimal colorful dot matrix accent (bottom-right)
             val dotSpacing = 18.dp.toPx()
-            val dotRadius = 1.6.dp.toPx()
-            val startX = w - dotSpacing * 5.2f
-            val startY = h - dotSpacing * 4.8f
+            val dotRadius = 1.8.dp.toPx()
+            val startX = w - dotSpacing * 5.0f
+            val startY = h - dotSpacing * 4.6f
+            val dotColors = listOf(
+                Color(0xFF2563EB).copy(alpha = 0.10f),
+                Color(0xFF7C3AED).copy(alpha = 0.09f),
+                Color(0xFF0D9488).copy(alpha = 0.09f),
+                Color(0xFFEA580C).copy(alpha = 0.09f)
+            )
             for (row in 0 until 4) {
                 for (col in 0 until 5) {
                     drawCircle(
-                        color = primary.copy(alpha = 0.06f),
+                        color = dotColors[(row + col) % dotColors.size],
                         radius = dotRadius,
                         center = Offset(startX + col * dotSpacing, startY + row * dotSpacing)
                     )

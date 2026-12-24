@@ -22,6 +22,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Email
@@ -29,18 +30,33 @@ import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Place
 import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.lifecycle.ViewModelProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.example.liuxueba.ui.theme.AccentAmber
+import com.example.liuxueba.ui.theme.AccentCoral
+import com.example.liuxueba.ui.theme.AccentEmerald
+import com.example.liuxueba.ui.theme.AccentViolet
 import com.example.liuxueba.ui.theme.AppBackgroundLayer
+import com.example.liuxueba.ui.theme.HeroGradientEnd
+import com.example.liuxueba.ui.theme.HeroGradientMid
+import com.example.liuxueba.ui.theme.HeroGradientStart
 import com.example.liuxueba.ui.theme.LiuXueBaTheme
+import com.example.liuxueba.ui.theme.avatarColorsFor
+import com.example.liuxueba.ui.theme.postCategoryColors
+import com.example.liuxueba.ui.theme.programCategoryColors
+import com.example.liuxueba.ui.theme.regionBadgeColors
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.lazy.items
@@ -275,24 +291,45 @@ fun HomePage(
 
         Card(
             modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(18.dp),
-            colors = CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.primaryContainer
-            ),
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+            shape = RoundedCornerShape(22.dp),
+            colors = CardDefaults.cardColors(containerColor = Color.Transparent),
+            elevation = CardDefaults.cardElevation(defaultElevation = 3.dp)
         ) {
-            Column(Modifier.padding(20.dp)) {
-                Text(
-                    "探索你的留学之路",
-                    style = MaterialTheme.typography.titleLarge,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer
-                )
-                Spacer(Modifier.height(6.dp))
-                Text(
-                    "覆盖英美港新澳加 26 所热门院校资料，与申请者分享真实经验。",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.85f)
-                )
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(
+                        Brush.linearGradient(
+                            colors = listOf(HeroGradientStart, HeroGradientMid, HeroGradientEnd)
+                        )
+                    )
+                    .padding(20.dp)
+            ) {
+                Column {
+                    Surface(
+                        shape = RoundedCornerShape(999.dp),
+                        color = Color.White.copy(alpha = 0.22f)
+                    ) {
+                        Text(
+                            "2026 留学申请季 · 26 所名校资料",
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = Color.White
+                        )
+                    }
+                    Spacer(Modifier.height(12.dp))
+                    Text(
+                        "探索你的留学之路",
+                        style = MaterialTheme.typography.titleLarge,
+                        color = Color.White
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        "覆盖英美港新澳加热门院校与硕士项目，与申请者分享真实经验。",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = Color.White.copy(alpha = 0.90f)
+                    )
+                }
             }
         }
 
@@ -407,21 +444,58 @@ fun HomePage(
         Spacer(Modifier.height(12.dp))
 
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            QuickCard("全球院校", "查找英美港新澳加大学", Modifier.weight(1f), onClick = onOpenInstitutions)
-            QuickCard("热门专业", "浏览硕士项目与要求", Modifier.weight(1f), onClick = onOpenInstitutions)
+            QuickCard(
+                title = "全球院校",
+                subtitle = "英美港新澳加 26 校",
+                icon = Icons.Rounded.Place,
+                gradientColors = listOf(Color(0xFFEFF6FF), Color(0xFFDBEAFE)),
+                accentColor = Color(0xFF2563EB),
+                modifier = Modifier.weight(1f),
+                onClick = onOpenInstitutions
+            )
+            QuickCard(
+                title = "热门专业",
+                subtitle = "55 个硕士项目要求",
+                icon = Icons.Rounded.Star,
+                gradientColors = listOf(Color(0xFFECFDF5), Color(0xFFD1FAE5)),
+                accentColor = Color(0xFF059669),
+                modifier = Modifier.weight(1f),
+                onClick = onOpenInstitutions
+            )
         }
 
         Spacer(Modifier.height(24.dp))
 
-        Text("热门留学讨论", style = MaterialTheme.typography.titleLarge)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("热门留学讨论", style = MaterialTheme.typography.titleLarge)
+            Spacer(Modifier.width(8.dp))
+            Surface(
+                shape = RoundedCornerShape(999.dp),
+                color = Color(0xFFFFE4E6)
+            ) {
+                Text(
+                    "HOT",
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = AccentCoral
+                )
+            }
+        }
 
         Spacer(Modifier.height(12.dp))
 
         if (hotPosts.isEmpty()) {
             PostCard("英国硕士申请应该如何准备？", "分享申请时间规划、材料准备和选校经验。", "申请经验", onClick = onOpenCommunity)
         } else {
-            hotPosts.forEach { post ->
-                PostCard(post.title, post.content, post.category, onClick = { onOpenPost(post) })
+            hotPosts.forEachIndexed { index, post ->
+                PostCard(
+                    title = post.title,
+                    description = post.content,
+                    category = post.category,
+                    rank = index + 1,
+                    likes = post.likes,
+                    onClick = { onOpenPost(post) }
+                )
                 Spacer(Modifier.height(12.dp))
             }
         }
@@ -858,6 +932,8 @@ fun CommunityPostCard(
     likeCount: Int = post.likes,
     onClick: () -> Unit
 ) {
+    val (catBg, catFg) = postCategoryColors(post.category)
+    val (avatarBg, avatarFg) = avatarColorsFor(post.authorNickname)
     Card(
         modifier = Modifier
             .fillMaxWidth()
@@ -876,20 +952,36 @@ fun CommunityPostCard(
             ) {
                 Surface(
                     shape = RoundedCornerShape(999.dp),
-                    color = MaterialTheme.colorScheme.primaryContainer
+                    color = catBg
                 ) {
                     Text(
                         post.category,
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp),
-                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                        color = catFg,
                         style = MaterialTheme.typography.labelMedium
                     )
                 }
-                Text(
-                    post.authorNickname,
-                    color = MaterialTheme.colorScheme.secondary,
-                    style = MaterialTheme.typography.bodySmall
-                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(
+                        modifier = Modifier
+                            .size(22.dp)
+                            .clip(CircleShape)
+                            .background(avatarBg),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            post.authorNickname.firstOrNull()?.uppercase() ?: "U",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = avatarFg
+                        )
+                    }
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        post.authorNickname,
+                        color = MaterialTheme.colorScheme.secondary,
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                }
             }
 
             Spacer(Modifier.height(10.dp))
@@ -913,11 +1005,22 @@ fun CommunityPostCard(
 
             Spacer(Modifier.height(12.dp))
 
-            Text(
-                if (liked) "♥ $likeCount 已赞  ·  查看详情 ›" else "♡ $likeCount  ·  查看详情 ›",
-                color = if (liked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.secondary,
-                style = MaterialTheme.typography.bodySmall
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    if (liked) "♥ $likeCount 已赞" else "♡ $likeCount",
+                    color = if (liked) AccentCoral else MaterialTheme.colorScheme.secondary,
+                    style = MaterialTheme.typography.labelMedium
+                )
+                Text(
+                    "查看详情 ›",
+                    color = MaterialTheme.colorScheme.primary,
+                    style = MaterialTheme.typography.labelMedium
+                )
+            }
         }
     }
 }
@@ -1554,6 +1657,7 @@ fun InstitutionPage(institutionRepository: InstitutionRepository? = null) {
                         items = filteredUniversities,
                         key = { university -> university.name }
                     ) { university ->
+                        val (regionBg, regionFg) = regionBadgeColors(university.location)
                         Card(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -1575,13 +1679,13 @@ fun InstitutionPage(institutionRepository: InstitutionRepository? = null) {
                                     )
                                     Surface(
                                         shape = RoundedCornerShape(999.dp),
-                                        color = MaterialTheme.colorScheme.secondaryContainer
+                                        color = regionBg
                                     ) {
                                         Text(
                                             university.location,
                                             modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp),
                                             style = MaterialTheme.typography.labelMedium,
-                                            color = MaterialTheme.colorScheme.onSecondaryContainer
+                                            color = regionFg
                                         )
                                     }
                                 }
@@ -1635,6 +1739,7 @@ fun InstitutionPage(institutionRepository: InstitutionRepository? = null) {
                     ) { item ->
                         val university = item.first
                         val program = item.second
+                        val (progBg, progFg) = programCategoryColors(program.category)
 
                         Card(
                             modifier = Modifier
@@ -1647,12 +1752,12 @@ fun InstitutionPage(institutionRepository: InstitutionRepository? = null) {
                             Column(Modifier.padding(16.dp)) {
                                 Surface(
                                     shape = RoundedCornerShape(999.dp),
-                                    color = MaterialTheme.colorScheme.primaryContainer
+                                    color = progBg
                                 ) {
                                     Text(
                                         program.category,
                                         modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp),
-                                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                        color = progFg,
                                         style = MaterialTheme.typography.labelMedium
                                     )
                                 }
@@ -1840,19 +1945,39 @@ fun InfoRow(
 fun QuickCard(
     title: String,
     subtitle: String,
+    icon: ImageVector,
+    gradientColors: List<Color>,
+    accentColor: Color,
     modifier: Modifier = Modifier,
     onClick: () -> Unit = {}
 ) {
     Card(
         modifier = modifier.clickable(onClick = onClick),
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+        shape = RoundedCornerShape(18.dp),
+        colors = CardDefaults.cardColors(containerColor = Color.Transparent),
+        border = BorderStroke(1.dp, accentColor.copy(alpha = 0.20f))
     ) {
-        Column(Modifier.padding(16.dp)) {
-            Text(title, style = MaterialTheme.typography.titleMedium)
-            Spacer(Modifier.height(6.dp))
-            Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(Brush.linearGradient(gradientColors))
+                .padding(16.dp)
+        ) {
+            Column {
+                Box(
+                    modifier = Modifier
+                        .size(36.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(accentColor.copy(alpha = 0.14f)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(icon, contentDescription = title, tint = accentColor, modifier = Modifier.size(20.dp))
+                }
+                Spacer(Modifier.height(10.dp))
+                Text(title, style = MaterialTheme.typography.titleMedium, color = Color(0xFF0F172A))
+                Spacer(Modifier.height(4.dp))
+                Text(subtitle, style = MaterialTheme.typography.bodySmall, color = Color(0xFF475569))
+            }
         }
     }
 }
@@ -1863,8 +1988,17 @@ fun PostCard(
     title: String,
     description: String,
     category: String,
+    rank: Int? = null,
+    likes: Int? = null,
     onClick: () -> Unit = {}
 ) {
+    val (catBg, catFg) = postCategoryColors(category)
+    val rankColor = when (rank) {
+        1 -> AccentCoral
+        2 -> AccentAmber
+        3 -> AccentViolet
+        else -> AccentEmerald
+    }
     Card(
         modifier = Modifier
             .fillMaxWidth()
@@ -1874,16 +2008,44 @@ fun PostCard(
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
     ) {
         Column(Modifier.padding(16.dp)) {
-            Surface(
-                shape = RoundedCornerShape(999.dp),
-                color = MaterialTheme.colorScheme.primaryContainer
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(
-                    category,
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp),
-                    color = MaterialTheme.colorScheme.onPrimaryContainer,
-                    style = MaterialTheme.typography.labelMedium
-                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    rank?.let {
+                        Surface(
+                            shape = RoundedCornerShape(999.dp),
+                            color = rankColor.copy(alpha = 0.14f)
+                        ) {
+                            Text(
+                                "TOP $it",
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                                color = rankColor,
+                                style = MaterialTheme.typography.labelMedium
+                            )
+                        }
+                    }
+                    Surface(
+                        shape = RoundedCornerShape(999.dp),
+                        color = catBg
+                    ) {
+                        Text(
+                            category,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp),
+                            color = catFg,
+                            style = MaterialTheme.typography.labelMedium
+                        )
+                    }
+                }
+                likes?.let {
+                    Text(
+                        "♥ $it",
+                        color = AccentCoral,
+                        style = MaterialTheme.typography.labelMedium
+                    )
+                }
             }
 
             Spacer(Modifier.height(10.dp))
