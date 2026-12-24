@@ -7,6 +7,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -18,8 +19,8 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.text.AnnotatedString
-import androidx.test.espresso.Espresso
 import com.example.liuxueba.MainActivity
+import com.example.liuxueba.ui.auth.canAccessConfiguredApi
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -45,12 +46,14 @@ class AuthFlowTest {
         compose.onNodeWithText("← 返回").performScrollTo().performClick()
         compose.onNodeWithText("个人中心").assertIsDisplayed()
 
-        compose.onNodeWithText("首页").performClick()
-        compose.onNodeWithText("搜索留学信息").assertExists()
-        compose.onNodeWithText("社区").performClick()
-        compose.onNodeWithText("留学社区").assertIsDisplayed()
-        compose.onNodeWithText("院校").performClick()
-        compose.onNodeWithText("院校与专业").assertIsDisplayed()
+        val canAccessApi = compose.activity.canAccessConfiguredApi()
+        val tabs = listOf("首页" to "搜索留学信息", "社区" to "留学社区", "院校" to "院校与专业")
+        tabs.forEach { (tab, pageTitle) ->
+            compose.onNodeWithText(tab).performClick().assertIsSelected()
+            compose.onNodeWithText(
+                if (canAccessApi) pageTitle else "需要开启本地网络权限"
+            ).assertIsDisplayed()
+        }
     }
 
     @Test
@@ -112,10 +115,11 @@ class AuthFlowTest {
 
     @Test
     fun systemBackReturnsFromRegistrationToLoginThenProfile() {
+        val activity = compose.activity
         compose.onNodeWithText("还没有账号？立即注册").performScrollTo().performClick()
-        Espresso.pressBack()
+        compose.runOnIdle { activity.onBackPressedDispatcher.onBackPressed() }
         compose.onNodeWithText("欢迎来到留学吧").assertIsDisplayed()
-        Espresso.pressBack()
+        compose.runOnIdle { activity.onBackPressedDispatcher.onBackPressed() }
         compose.onNodeWithText("个人中心").assertIsDisplayed()
     }
 

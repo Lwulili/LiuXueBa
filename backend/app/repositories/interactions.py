@@ -1,9 +1,10 @@
 from uuid import UUID
 
-from sqlalchemy import delete, func, select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.models.interaction import PostFavorite, PostLike
+from app.models.post import Post
 
 
 class InteractionRepository:
@@ -11,11 +12,17 @@ class InteractionRepository:
         self.session = session
 
     def summary(self, user_id: UUID) -> tuple[list[UUID], list[UUID]]:
-        liked = list(self.session.scalars(select(PostLike.post_id).where(PostLike.user_id == user_id)).all())
-        favorited = list(
-            self.session.scalars(select(PostFavorite.post_id).where(PostFavorite.user_id == user_id)).all()
+        liked = (
+            select(PostLike.post_id)
+            .join(Post, Post.id == PostLike.post_id)
+            .where(PostLike.user_id == user_id, Post.is_hidden.is_(False))
         )
-        return liked, favorited
+        favorited = (
+            select(PostFavorite.post_id)
+            .join(Post, Post.id == PostFavorite.post_id)
+            .where(PostFavorite.user_id == user_id, Post.is_hidden.is_(False))
+        )
+        return list(self.session.scalars(liked)), list(self.session.scalars(favorited))
 
     def toggle_like(self, post_id: UUID, user_id: UUID) -> bool:
         existing = self.session.get(PostLike, {"post_id": post_id, "user_id": user_id})
@@ -40,4 +47,5 @@ class InteractionRepository:
         return favorited
 
     def like_count(self, post_id: UUID) -> int:
-        return int(self.session.scalar(select(func.count()).select_from(PostLike).where(PostLike.post_id == post_id)) or 0)
+        statement = select(func.count()).select_from(PostLike).where(PostLike.post_id == post_id)
+        return self.session.scalar(statement) or 0

@@ -1,8 +1,5 @@
 package com.example.liuxueba.auth
 
-import android.Manifest
-import android.content.pm.PackageManager
-import android.os.Build
 import android.os.SystemClock
 import android.view.accessibility.AccessibilityNodeInfo
 import androidx.compose.ui.test.assertIsDisplayed
@@ -16,9 +13,9 @@ import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
-import androidx.core.content.ContextCompat
 import androidx.test.platform.app.InstrumentationRegistry
 import com.example.liuxueba.MainActivity
+import com.example.liuxueba.ui.auth.canAccessConfiguredApi
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -31,9 +28,14 @@ class AuthIntegrationTest {
     @Test
     fun registerLoginLoadCurrentUserAndRetryWrongPassword() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
-        val needsLocalPermission = Build.VERSION.SDK_INT >= 37 && ContextCompat.checkSelfPermission(
-            context, Manifest.permission.ACCESS_LOCAL_NETWORK
-        ) != PackageManager.PERMISSION_GRANTED
+        val needsLocalPermission = !context.canAccessConfiguredApi()
+        if (needsLocalPermission) {
+            compose.onNodeWithText("需要开启本地网络权限").assertIsDisplayed()
+            compose.onNodeWithText("允许本地网络").performClick()
+            clickSystemPermissionButton("permission_deny_button")
+            compose.onNodeWithText("需要开启本地网络权限").assertIsDisplayed()
+            compose.onNodeWithText("打开应用设置").assertIsDisplayed()
+        }
         val suffix = System.currentTimeMillis().toString()
         val username = "同学${suffix.takeLast(10)}"
         val email = "verification-android-$suffix@example.com"
@@ -46,10 +48,6 @@ class AuthIntegrationTest {
         field("确认密码").performScrollTo().performTextInput("study2026")
         field("确认密码").performImeAction()
         if (needsLocalPermission) {
-            clickSystemPermissionButton("permission_deny_button")
-            awaitText("需要网络访问权限")
-            compose.onNodeWithText("知道了").performClick()
-            compose.onNodeWithText("注册").performScrollTo().performClick()
             clickSystemPermissionButton("permission_allow_button")
         }
         awaitText("注册成功")
@@ -58,10 +56,11 @@ class AuthIntegrationTest {
         field("密码").performScrollTo().performTextInput("study2026")
         compose.onNodeWithText("登录").performScrollTo().performClick()
         awaitText("你好，$username")
-        compose.onNodeWithText(email).assertIsDisplayed()
+        compose.onNodeWithText(email, substring = true).assertIsDisplayed()
         compose.onNodeWithText("首页").performClick()
+        compose.onNodeWithText("搜索留学信息").assertIsDisplayed()
         compose.onNodeWithText("我的").performClick()
-        compose.onNodeWithText(email).assertIsDisplayed()
+        compose.onNodeWithText(email, substring = true).assertIsDisplayed()
 
         compose.onNodeWithText("退出登录").performClick()
         compose.onNodeWithText("登录 / 注册").performClick()
@@ -79,12 +78,19 @@ class AuthIntegrationTest {
 
     private fun clickSystemPermissionButton(id: String) {
         val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
-        val deadline = SystemClock.elapsedRealtime() + 10_000
+        val deadline = SystemClock.elapsedRealtime() + 15_000
         while (SystemClock.elapsedRealtime() < deadline) {
-            val button = automation.rootInActiveWindow?.findAccessibilityNodeInfosByViewId(
-                "com.android.permissioncontroller:id/$id"
-            )?.firstOrNull()
-            if (button != null && button.performAction(AccessibilityNodeInfo.ACTION_CLICK)) return
+            val root = automation.rootInActiveWindow
+            val controller = root?.packageName?.toString()
+            if (controller == "com.android.permissioncontroller" ||
+                controller == "com.google.android.permissioncontroller"
+            ) {
+                val resources = listOf("$controller:id/$id", "com.android.permissioncontroller:id/$id")
+                val button = resources.firstNotNullOfOrNull { resource ->
+                    root?.findAccessibilityNodeInfosByViewId(resource)?.firstOrNull()
+                }
+                if (button?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true) return
+            }
             SystemClock.sleep(100)
         }
         throw AssertionError("System permission button did not appear: $id")

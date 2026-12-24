@@ -26,13 +26,17 @@ class PostRepository:
         return list(self.session.scalars(statement).all())
 
     def get(self, post_id: UUID) -> Post | None:
-        statement = select(Post).options(joinedload(Post.author)).where(
-            Post.id == post_id, Post.is_hidden.is_(False)
+        statement = (
+            select(Post)
+            .options(joinedload(Post.author))
+            .where(Post.id == post_id, Post.is_hidden.is_(False))
         )
         return self.session.scalar(statement)
 
     def create(self, *, author: User, title: str, content: str, category: str) -> Post:
-        post = Post(author_id=author.id, author=author, title=title, content=content, category=category)
+        post = Post(
+            author_id=author.id, author=author, title=title, content=content, category=category
+        )
         try:
             self.session.add(post)
             self.session.commit()
@@ -52,7 +56,9 @@ class PostRepository:
 
     def list_by_author(self, author_id: UUID) -> list[Post]:
         statement = (
-            select(Post).options(joinedload(Post.author)).where(Post.author_id == author_id)
+            select(Post)
+            .options(joinedload(Post.author))
+            .where(Post.author_id == author_id, Post.is_hidden.is_(False))
             .order_by(Post.created_at.desc(), Post.id.desc())
         )
         return list(self.session.scalars(statement).all())
@@ -61,7 +67,8 @@ class PostRepository:
         from app.models.interaction import PostFavorite
 
         statement = (
-            select(Post).join(PostFavorite, PostFavorite.post_id == Post.id)
+            select(Post)
+            .join(PostFavorite, PostFavorite.post_id == Post.id)
             .options(joinedload(Post.author))
             .where(PostFavorite.user_id == user_id, Post.is_hidden.is_(False))
             .order_by(Post.created_at.desc(), Post.id.desc())

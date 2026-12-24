@@ -1,9 +1,14 @@
 
 package com.example.liuxueba
 
+import android.Manifest
+import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
+import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Spring
@@ -34,6 +39,7 @@ import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.lifecycle.ViewModelProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -42,6 +48,7 @@ import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.liuxueba.ui.theme.AccentAmber
@@ -62,43 +69,86 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.lazy.items
 import com.example.liuxueba.ui.auth.AuthRoute
 import com.example.liuxueba.ui.auth.AuthViewModel
+import com.example.liuxueba.ui.auth.canAccessConfiguredApi
 import com.example.liuxueba.di.AppContainer
 import com.example.liuxueba.data.posts.PostsRepositoryException
 import com.example.liuxueba.domain.posts.CommunityPost
 import com.example.liuxueba.domain.posts.CommunityComment
 import com.example.liuxueba.domain.posts.PostsRepository
 import com.example.liuxueba.data.institution.InstitutionRepositoryException
+import com.example.liuxueba.domain.institution.Institution
 import com.example.liuxueba.domain.institution.InstitutionRepository
+import com.example.liuxueba.ui.institution.OfficialSourceLink
+import com.example.liuxueba.ui.institution.ProgramChoice
+import com.example.liuxueba.ui.institution.ProgramComparisonBar
+import com.example.liuxueba.ui.institution.ProgramComparisonDialog
 import com.example.liuxueba.ui.profile.ProfilePage
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
+    private var apiAccessAllowed by mutableStateOf(false)
+    private val requestLocalApiPermission = registerForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { apiAccessAllowed = canAccessConfiguredApi() }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        apiAccessAllowed = canAccessConfiguredApi()
         val authViewModel = ViewModelProvider(
             this, AuthViewModel.factory(AppContainer.authRepository(applicationContext))
         )[AuthViewModel::class.java]
         val postsRepository = AppContainer.postsRepository(applicationContext)
         val institutionRepository = AppContainer.institutionRepository()
-        authViewModel.restoreSession()
         setContent {
             LiuXueBaTheme {
-                MainScreen(authViewModel, postsRepository, institutionRepository)
+                MainScreen(
+                    authViewModel = authViewModel,
+                    postsRepository = postsRepository,
+                    institutionRepository = institutionRepository,
+                    apiAccessAllowed = apiAccessAllowed,
+                    onRequestApiAccess = {
+                        requestLocalApiPermission.launch(Manifest.permission.ACCESS_LOCAL_NETWORK)
+                    },
+                    onOpenPermissionSettings = {
+                        startActivity(Intent(
+                            Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                            Uri.fromParts("package", packageName, null)
+                        ))
+                    }
+                )
             }
         }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        apiAccessAllowed = canAccessConfiguredApi()
     }
 }
 
 @Composable
-fun MainScreen(
+private fun MainScreen(
     authViewModel: AuthViewModel,
     postsRepository: PostsRepository,
-    institutionRepository: InstitutionRepository
+    institutionRepository: InstitutionRepository,
+    apiAccessAllowed: Boolean,
+    onRequestApiAccess: () -> Unit,
+    onOpenPermissionSettings: () -> Unit
 ) {
     var selectedTab by rememberSaveable { mutableIntStateOf(0) }
     var showAuthPage by rememberSaveable { mutableStateOf(false) }
+    var openPrograms by rememberSaveable { mutableStateOf(false) }
     var pendingPostToOpen by remember { mutableStateOf<CommunityPost?>(null) }
+    val tabStateHolder = rememberSaveableStateHolder()
+    var sessionRestoreStarted by remember { mutableStateOf(false) }
+
+    LaunchedEffect(apiAccessAllowed, showAuthPage) {
+        if (apiAccessAllowed && !showAuthPage && !sessionRestoreStarted) {
+            sessionRestoreStarted = true
+            authViewModel.restoreSession()
+        }
+    }
 
     if (showAuthPage) {
         AuthRoute(viewModel = authViewModel, onExit = { showAuthPage = false })
@@ -166,12 +216,20 @@ fun MainScreen(
                 },
                 label = "mainTabTransition"
             ) { tab ->
+                if (tab != 3 && !apiAccessAllowed) {
+                    LocalApiPermissionPage(onRequestApiAccess, onOpenPermissionSettings)
+                    return@AnimatedContent
+                }
                 when (tab) {
                     0 -> HomePage(
                         postsRepository = postsRepository,
                         institutionRepository = institutionRepository,
                         onOpenCommunity = { selectedTab = 1 },
                         onOpenInstitutions = { selectedTab = 2 },
+                        onOpenPrograms = {
+                            openPrograms = true
+                            selectedTab = 2
+                        },
                         onOpenPost = { post ->
                             pendingPostToOpen = post
                             selectedTab = 1
@@ -189,7 +247,13 @@ fun MainScreen(
                             showAuthPage = true
                         }
                     )
-                    2 -> InstitutionPage(institutionRepository)
+                    2 -> tabStateHolder.SaveableStateProvider("institutions") {
+                        InstitutionPage(
+                            institutionRepository = institutionRepository,
+                            openPrograms = openPrograms,
+                            onProgramsOpened = { openPrograms = false }
+                        )
+                    }
                     3 -> ProfilePage(
                         user = authViewModel.currentUser,
                         isRestoringSession = authViewModel.uiState.isRestoringSession,
@@ -214,6 +278,25 @@ fun MainScreen(
                     )
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun LocalApiPermissionPage(onRequest: () -> Unit, onOpenSettings: () -> Unit) {
+    PageContainer {
+        Text(
+            stringResource(R.string.local_api_permission_title),
+            style = MaterialTheme.typography.headlineSmall
+        )
+        Spacer(Modifier.height(8.dp))
+        Text(stringResource(R.string.local_api_permission_message))
+        Spacer(Modifier.height(16.dp))
+        Button(onClick = onRequest) {
+            Text(stringResource(R.string.local_api_permission_allow))
+        }
+        TextButton(onClick = onOpenSettings) {
+            Text(stringResource(R.string.local_api_permission_settings))
         }
     }
 }
@@ -244,36 +327,60 @@ fun HomePage(
     institutionRepository: InstitutionRepository? = null,
     onOpenCommunity: () -> Unit = {},
     onOpenInstitutions: () -> Unit = {},
+    onOpenPrograms: () -> Unit = {},
     onOpenPost: (CommunityPost) -> Unit = {}
 ) {
     var keyword by remember { mutableStateOf("") }
     var posts by remember { mutableStateOf<List<CommunityPost>>(emptyList()) }
-    var institutions by remember { mutableStateOf<List<com.example.liuxueba.domain.institution.Institution>>(emptyList()) }
-    var isLoadingHome by remember { mutableStateOf(false) }
-    var loadError by remember { mutableStateOf<String?>(null) }
+    var institutions by remember { mutableStateOf<List<Institution>>(emptyList()) }
+    var isLoadingPosts by remember { mutableStateOf(false) }
+    var isLoadingInstitutions by remember { mutableStateOf(false) }
+    var postsLoadFailed by remember { mutableStateOf(false) }
+    var institutionsLoadFailed by remember { mutableStateOf(false) }
     var reloadVersion by remember { mutableIntStateOf(0) }
 
-    LaunchedEffect(postsRepository, institutionRepository, reloadVersion) {
-        isLoadingHome = true
+    LaunchedEffect(postsRepository, reloadVersion) {
+        isLoadingPosts = true
+        postsLoadFailed = false
         try {
             posts = postsRepository?.listPosts().orEmpty()
-            institutions = institutionRepository?.listInstitutions().orEmpty()
-            loadError = null
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: Exception) {
-            loadError = "部分首页资料暂时无法加载，请检查网络后重试"
+            postsLoadFailed = true
         } finally {
-            isLoadingHome = false
+            isLoadingPosts = false
         }
     }
 
+    LaunchedEffect(institutionRepository, reloadVersion) {
+        isLoadingInstitutions = true
+        institutionsLoadFailed = false
+        try {
+            institutions = institutionRepository?.listInstitutions().orEmpty()
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            institutionsLoadFailed = true
+        } finally {
+            isLoadingInstitutions = false
+        }
+    }
+
+    val isLoadingHome = isLoadingPosts || isLoadingInstitutions
+    val loadError = when {
+        postsLoadFailed && institutionsLoadFailed -> "帖子和院校资料暂时无法加载"
+        postsLoadFailed -> "帖子暂时无法加载"
+        institutionsLoadFailed -> "院校资料暂时无法加载"
+        else -> null
+    }
     val query = keyword.trim()
     val matchingPosts = posts.filter { post ->
         query.isNotEmpty() && (post.title.contains(query, true) || post.content.contains(query, true) || post.category.contains(query, true))
     }
     val matchingInstitutions = institutions.filter { university ->
         query.isNotEmpty() && (university.name.contains(query, true) || university.nameCn.contains(query, true) ||
+                university.location.contains(query, true) ||
                 university.programs.any { it.name.contains(query, true) || it.nameCn.contains(query, true) })
     }
     val hotPosts = posts.sortedWith(compareByDescending<CommunityPost> { it.likes }.thenByDescending { it.createdAt }).take(3)
@@ -431,7 +538,7 @@ fun HomePage(
                         }
                     }
                 }
-                if (matchingInstitutions.isEmpty() && matchingPosts.isEmpty()) {
+                if (!isLoadingHome && loadError == null && matchingInstitutions.isEmpty() && matchingPosts.isEmpty()) {
                     Text("没有找到相关内容", color = MaterialTheme.colorScheme.secondary)
                 }
             }
@@ -460,7 +567,7 @@ fun HomePage(
                 gradientColors = listOf(Color(0xFFECFDF5), Color(0xFFD1FAE5)),
                 accentColor = Color(0xFF059669),
                 modifier = Modifier.weight(1f),
-                onClick = onOpenInstitutions
+                onClick = onOpenPrograms
             )
         }
 
@@ -1363,7 +1470,8 @@ data class ProgramInfo(
     val ielts: String = "待核验",
     val academicRequirement: String = "待核验",
     val officialUrl: String = "待补充",
-    val verifiedOn: String = "待核验"
+    val verifiedOn: String = "待核验",
+    val id: String? = null
 )
 
 data class UniversityInfo(
@@ -1379,14 +1487,27 @@ data class UniversityInfo(
 // 院校页面
 
 @Composable
-fun InstitutionPage(institutionRepository: InstitutionRepository? = null) {
-    var selectedSection by remember { mutableIntStateOf(0) } // 0=院校，1=专业
-    var universityKeyword by remember { mutableStateOf("") }
-    var programKeyword by remember { mutableStateOf("") }
-    var selectedProgramCategory by remember { mutableStateOf("全部") }
+fun InstitutionPage(
+    institutionRepository: InstitutionRepository? = null,
+    openPrograms: Boolean = false,
+    onProgramsOpened: () -> Unit = {}
+) {
+    var selectedSection by rememberSaveable { mutableIntStateOf(0) } // 0=院校，1=专业
+    var universityKeyword by rememberSaveable { mutableStateOf("") }
+    var programKeyword by rememberSaveable { mutableStateOf("") }
+    var selectedProgramCategory by rememberSaveable { mutableStateOf("全部") }
+    var comparisonIds by rememberSaveable { mutableStateOf(arrayListOf<String>()) }
+    var showComparison by rememberSaveable { mutableStateOf(false) }
 
     var selectedUniversity by remember { mutableStateOf<UniversityInfo?>(null) }
-    var selectedProgram by remember { mutableStateOf<ProgramInfo?>(null) }
+    var selectedProgram by remember { mutableStateOf<ProgramChoice?>(null) }
+
+    LaunchedEffect(openPrograms) {
+        if (openPrograms) {
+            selectedSection = 1
+            onProgramsOpened()
+        }
+    }
 
     val demoUniversities = remember {
         listOf(
@@ -1456,10 +1577,12 @@ fun InstitutionPage(institutionRepository: InstitutionRepository? = null) {
     var universities by remember { mutableStateOf(demoUniversities) }
     var institutionError by remember { mutableStateOf<String?>(null) }
     var isLoadingInstitutions by remember { mutableStateOf(institutionRepository != null) }
+    var institutionLoadAttempt by remember { mutableIntStateOf(0) }
 
-    LaunchedEffect(institutionRepository) {
+    LaunchedEffect(institutionRepository, institutionLoadAttempt) {
         if (institutionRepository == null) return@LaunchedEffect
         isLoadingInstitutions = true
+        institutionError = null
         try {
             universities = institutionRepository.listInstitutions().map { university ->
                 UniversityInfo(
@@ -1475,12 +1598,14 @@ fun InstitutionPage(institutionRepository: InstitutionRepository? = null) {
                             degreeLevel = program.degreeLevel, duration = program.duration, tuition = program.tuition,
                             ielts = program.ielts, academicRequirement = program.academicRequirement,
                             officialUrl = program.sourceUrl,
-                            verifiedOn = program.verifiedOn
+                            verifiedOn = program.verifiedOn,
+                            id = program.id
                         )
                     }
                 )
             }
-            institutionError = null
+        } catch (cancelled: CancellationException) {
+            throw cancelled
         } catch (error: Exception) {
             institutionError = (error as? InstitutionRepositoryException)?.userMessage ?: "院校资料加载失败"
         } finally {
@@ -1488,12 +1613,16 @@ fun InstitutionPage(institutionRepository: InstitutionRepository? = null) {
         }
     }
 
-    val allPrograms = universities.flatMap { university ->
-        university.programs.map { program -> university to program }
+    val allPrograms = remember(universities) {
+        universities.flatMap { university ->
+            university.programs.map { program -> ProgramChoice(university, program) }
+        }
     }
+    val programsByKey = remember(allPrograms) { allPrograms.associateBy(ProgramChoice::key) }
+    val comparison = comparisonIds.mapNotNull(programsByKey::get)
 
     val programCategories = listOf("全部") +
-            allPrograms.map { it.second.category }.distinct()
+            allPrograms.map { it.program.category }.distinct()
 
     val filteredUniversities = universities.filter { university ->
         university.name.contains(universityKeyword, ignoreCase = true) ||
@@ -1533,7 +1662,13 @@ fun InstitutionPage(institutionRepository: InstitutionRepository? = null) {
             color = MaterialTheme.colorScheme.secondary,
             style = MaterialTheme.typography.bodySmall
         )
-        institutionError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+        institutionError?.let { message ->
+            Text(message, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+            if (universities === demoUniversities) {
+                Text("当前显示本地演示资料", style = MaterialTheme.typography.bodySmall)
+            }
+            TextButton(onClick = { institutionLoadAttempt++ }) { Text("重试加载") }
+        }
         if (isLoadingInstitutions) LinearProgressIndicator(Modifier.fillMaxWidth())
         Spacer(Modifier.height(14.dp))
 
@@ -1606,6 +1741,15 @@ fun InstitutionPage(institutionRepository: InstitutionRepository? = null) {
                     }
                 }
             }
+        }
+
+        if (selectedSection == 1 || comparison.isNotEmpty()) {
+            Spacer(Modifier.height(8.dp))
+            ProgramComparisonBar(
+                choices = comparison,
+                onOpen = { showComparison = true },
+                onClear = { comparisonIds = arrayListOf() }
+            )
         }
 
         Spacer(Modifier.height(12.dp))
@@ -1735,16 +1879,15 @@ fun InstitutionPage(institutionRepository: InstitutionRepository? = null) {
                 ) {
                     items(
                         items = filteredPrograms,
-                        key = { item -> "${item.first.name}-${item.second.name}" }
-                    ) { item ->
-                        val university = item.first
-                        val program = item.second
+                        key = ProgramChoice::key
+                    ) { choice ->
+                        val (university, program) = choice
                         val (progBg, progFg) = programCategoryColors(program.category)
 
                         Card(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clickable { selectedProgram = program },
+                                .clickable { selectedProgram = choice },
                             shape = RoundedCornerShape(16.dp),
                             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
@@ -1788,10 +1931,17 @@ fun InstitutionPage(institutionRepository: InstitutionRepository? = null) {
         }
     }
 
-    // 同一时刻只显示一个弹窗，避免两个详情弹窗重叠
+    val programChoice = selectedProgram
     when {
-        selectedProgram != null -> {
-            val program = selectedProgram!!
+        showComparison && comparison.size == 2 -> {
+            val (first, second) = comparison
+            ProgramComparisonDialog(first, second, onClose = { showComparison = false })
+        }
+
+        programChoice != null -> {
+            val (university, program) = programChoice
+            val isSelected = programChoice.key in comparisonIds
+            val atCapacity = comparison.size == 2 && !isSelected
             AlertDialog(
                 onDismissRequest = { selectedProgram = null },
                 title = { Text(program.nameCn) },
@@ -1805,6 +1955,10 @@ fun InstitutionPage(institutionRepository: InstitutionRepository? = null) {
                             program.name,
                             style = MaterialTheme.typography.titleMedium
                         )
+                        Text(university.nameCn, style = MaterialTheme.typography.bodyMedium)
+                        if (atCapacity) {
+                            Text("对比已选满，请先移出一个专业。", color = MaterialTheme.colorScheme.primary)
+                        }
                         Spacer(Modifier.height(16.dp))
                         Text(
                             "专业基本信息",
@@ -1831,7 +1985,7 @@ fun InstitutionPage(institutionRepository: InstitutionRepository? = null) {
                             style = MaterialTheme.typography.titleMedium
                         )
                         Spacer(Modifier.height(8.dp))
-                        InfoRow("官方课程页面", program.officialUrl)
+                        OfficialSourceLink(program.officialUrl, "查看课程官网")
                         InfoRow("资料核验日期", program.verifiedOn)
 
                         Spacer(Modifier.height(16.dp))
@@ -1843,6 +1997,20 @@ fun InstitutionPage(institutionRepository: InstitutionRepository? = null) {
                     }
                 },
                 confirmButton = {
+                    TextButton(
+                        enabled = !isLoadingInstitutions && !atCapacity && programChoice.key in programsByKey,
+                        onClick = {
+                            comparisonIds = if (isSelected) {
+                                ArrayList(comparisonIds - programChoice.key)
+                            } else {
+                                ArrayList(comparison.map(ProgramChoice::key) + programChoice.key)
+                            }
+                        }
+                    ) {
+                        Text(if (isSelected) "移出对比" else "加入对比")
+                    }
+                },
+                dismissButton = {
                     TextButton(onClick = { selectedProgram = null }) {
                         Text("关闭")
                     }
@@ -1870,7 +2038,7 @@ fun InstitutionPage(institutionRepository: InstitutionRepository? = null) {
                         Spacer(Modifier.height(12.dp))
                         Text(university.description)
                         Spacer(Modifier.height(8.dp))
-                        InfoRow("官方信息", university.officialUrl)
+                        OfficialSourceLink(university.officialUrl, "查看院校官网")
                         InfoRow("资料核验日期", university.verifiedOn)
                         Spacer(Modifier.height(20.dp))
                         Text(
@@ -1885,8 +2053,7 @@ fun InstitutionPage(institutionRepository: InstitutionRepository? = null) {
                                     .fillMaxWidth()
                                     .padding(bottom = 8.dp)
                                     .clickable {
-                                        selectedUniversity = null
-                                        selectedProgram = program
+                                        selectedProgram = ProgramChoice(university, program)
                                     }
                             ) {
                                 Column(Modifier.padding(12.dp)) {
