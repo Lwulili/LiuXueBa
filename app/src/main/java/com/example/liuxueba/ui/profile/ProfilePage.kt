@@ -16,10 +16,12 @@ import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -37,6 +39,7 @@ import com.example.liuxueba.domain.auth.AuthUser
 import com.example.liuxueba.domain.posts.CommunityComment
 import com.example.liuxueba.domain.posts.CommunityPost
 import com.example.liuxueba.domain.posts.PostsRepository
+import com.example.liuxueba.ui.common.TextDraft
 import com.example.liuxueba.ui.theme.HeroGradientEnd
 import com.example.liuxueba.ui.theme.HeroGradientMid
 import com.example.liuxueba.ui.theme.HeroGradientStart
@@ -48,6 +51,8 @@ import kotlinx.coroutines.launch
 fun ProfilePage(
     user: AuthUser?,
     isRestoringSession: Boolean = false,
+    sessionRestoreFailed: Boolean = false,
+    onRetrySessionRestore: () -> Unit = {},
     isUpdatingProfile: Boolean = false,
     profileError: String? = null,
     onLoginClick: () -> Unit,
@@ -56,9 +61,11 @@ fun ProfilePage(
     onClearProfileError: () -> Unit = {},
     postsRepository: PostsRepository? = null,
     onRequireLogin: () -> Unit = onLoginClick,
-    onOpenPost: (CommunityPost) -> Unit = {}
+    onOpenPost: (CommunityPost) -> Unit = {},
+    onOpenPostManagement: () -> Unit
 ) {
-    var showNicknameDialog by remember { mutableStateOf(false) }
+    var showNicknameDialog by rememberSaveable(user?.id) { mutableStateOf(false) }
+    var requestedNicknameSave by rememberSaveable(user?.id) { mutableStateOf(false) }
     var showAccountSettingsDialog by remember { mutableStateOf(false) }
     var showAboutDialog by remember { mutableStateOf(false) }
     var contentType by remember { mutableStateOf<String?>(null) }
@@ -67,6 +74,13 @@ fun ProfilePage(
     var contentLoading by remember { mutableStateOf(false) }
     var contentError by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
+
+    LaunchedEffect(requestedNicknameSave, isUpdatingProfile, profileError) {
+        if (requestedNicknameSave && !isUpdatingProfile) {
+            requestedNicknameSave = false
+            if (profileError == null) showNicknameDialog = false
+        }
+    }
 
     fun openContent(type: String) {
         if (user == null || postsRepository == null) {
@@ -139,6 +153,15 @@ fun ProfilePage(
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.secondary
                             )
+                            if (sessionRestoreFailed) {
+                                Spacer(Modifier.height(12.dp))
+                                Text(
+                                    stringResource(R.string.auth_session_restore_failed),
+                                    color = MaterialTheme.colorScheme.error,
+                                    style = MaterialTheme.typography.bodyMedium
+                                )
+                                TextButton(onClick = onRetrySessionRestore) { Text("重试恢复登录") }
+                            }
                             Spacer(Modifier.height(16.dp))
                             Button(
                                 onClick = onLoginClick,
@@ -217,9 +240,11 @@ fun ProfilePage(
                                 Text(stringResource(R.string.profile_logout))
                             }
                         }
-                        profileError?.let {
-                            Spacer(Modifier.height(8.dp))
-                            Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                        if (!showNicknameDialog) {
+                            profileError?.let {
+                                Spacer(Modifier.height(8.dp))
+                                Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                            }
                         }
                     }
                 }
@@ -229,6 +254,17 @@ fun ProfilePage(
         Spacer(Modifier.height(24.dp))
         Text("我的功能", style = MaterialTheme.typography.titleLarge)
         Spacer(Modifier.height(12.dp))
+
+        if (user?.role == "admin") {
+            ProfileItem(
+                title = stringResource(R.string.moderation_title),
+                subtitle = stringResource(R.string.moderation_profile_description),
+                icon = Icons.Rounded.Settings,
+                iconBg = MaterialTheme.colorScheme.primaryContainer,
+                iconTint = MaterialTheme.colorScheme.onPrimaryContainer,
+                onClick = onOpenPostManagement
+            )
+        }
 
         data class MenuEntry(
             val title: String,
@@ -309,10 +345,17 @@ fun ProfilePage(
         NicknameDialog(
             initialNickname = user.nickname,
             isSaving = isUpdatingProfile,
-            onDismiss = { if (!isUpdatingProfile) showNicknameDialog = false },
+            saveError = profileError,
+            onEdit = onClearProfileError,
+            onDismiss = {
+                if (!isUpdatingProfile) {
+                    onClearProfileError()
+                    showNicknameDialog = false
+                }
+            },
             onSave = {
+                requestedNicknameSave = true
                 onUpdateNickname(it)
-                showNicknameDialog = false
             }
         )
     }
@@ -337,16 +380,19 @@ fun ProfilePage(
 private fun NicknameDialog(
     initialNickname: String,
     isSaving: Boolean,
+    saveError: String?,
+    onEdit: () -> Unit,
     onDismiss: () -> Unit,
     onSave: (String) -> Unit
 ) {
-    var nickname by remember(initialNickname) { mutableStateOf(initialNickname) }
-    val trimmed = nickname.trim()
+    var nickname by rememberSaveable(initialNickname, stateSaver = TextDraft.Saver) {
+        mutableStateOf(TextDraft(initialNickname))
+    }
+    val trimmed = nickname.text
     val nicknameError = when {
-        trimmed.isEmpty() -> null
-        trimmed.length !in 2..20 -> "昵称需要 2—20 个字符"
+        nickname.rejectedPaste || (trimmed.isNotEmpty() && trimmed.length !in 2..20) -> "昵称需要 2—20 个字符"
         trimmed.any(Char::isWhitespace) -> "昵称不能包含空格"
-        else -> null
+        else -> nickname.error("昵称", 20, required = true)
     }
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -354,14 +400,21 @@ private fun NicknameDialog(
         text = {
             Column {
                 OutlinedTextField(
-                    value = nickname,
-                    onValueChange = { nickname = it },
+                    value = nickname.input,
+                    onValueChange = {
+                        nickname = nickname.updated(it, 20)
+                        if (saveError != null) onEdit()
+                    },
                     label = { Text("昵称") },
                     supportingText = { Text(nicknameError ?: "2—20 个字符，不能包含空格") },
                     isError = nicknameError != null,
                     singleLine = true,
                     enabled = !isSaving
                 )
+                saveError?.let {
+                    Spacer(Modifier.height(8.dp))
+                    Text(it, color = MaterialTheme.colorScheme.error)
+                }
             }
         },
         confirmButton = {

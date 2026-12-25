@@ -6,7 +6,6 @@ import com.example.liuxueba.data.auth.EncryptedTokenStore
 import com.example.liuxueba.data.posts.RemotePostsRepository
 import com.example.liuxueba.data.remote.ApiClient
 import com.example.liuxueba.domain.auth.AuthRepository
-import com.example.liuxueba.domain.posts.PostsRepository
 import com.example.liuxueba.data.institution.RemoteInstitutionRepository
 import com.example.liuxueba.domain.institution.InstitutionRepository
 import android.content.Context
@@ -30,7 +29,7 @@ object AppContainer {
         )
     }
 
-    fun postsRepository(context: Context): PostsRepository = RemotePostsRepository(
+    fun postsRepository(context: Context) = RemotePostsRepository(
         ApiClient.createPostsApi(BuildConfig.API_BASE_URL),
         tokenStore(context)
     )

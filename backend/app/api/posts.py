@@ -2,15 +2,17 @@ from typing import Annotated
 from uuid import UUID
 
 from fastapi import APIRouter, HTTPException, Query, Response, status
+from pydantic import AwareDatetime
 
 from app.api.dependencies import CurrentUserDependency, SessionDependency
 from app.models.post import Post
 from app.repositories.interactions import InteractionRepository
 from app.repositories.posts import PostRepository
 from app.schemas.interactions import InteractionState, InteractionSummary
-from app.schemas.posts import PostCreateRequest, PostResponse
+from app.schemas.posts import PostCategory, PostCreateRequest, PostResponse
 
 router = APIRouter(prefix="/posts", tags=["帖子"])
+MAX_POST_OFFSET = 1_000_000
 
 
 def response(post: Post, likes: int = 0) -> PostResponse:
@@ -30,10 +32,25 @@ def response(post: Post, likes: int = 0) -> PostResponse:
 def list_posts(
     session: SessionDependency,
     limit: Annotated[int, Query(ge=1, le=100)] = 50,
-    offset: Annotated[int, Query(ge=0)] = 0,
+    offset: Annotated[int, Query(ge=0, le=MAX_POST_OFFSET)] = 0,
+    category: PostCategory | None = None,
+    before_created_at: AwareDatetime | None = None,
+    before_id: UUID | None = None,
 ) -> list[PostResponse]:
-    interaction = InteractionRepository(session)
-    return [response(post, interaction.like_count(post.id)) for post in PostRepository(session).list(limit=limit, offset=offset)]
+    if (before_created_at is None) != (before_id is None) or (
+        before_id is not None and offset != 0
+    ):
+        raise HTTPException(status_code=422, detail="分页参数不完整或不能同时使用")
+    before = (
+        (before_created_at, before_id)
+        if before_created_at is not None and before_id is not None
+        else None
+    )
+    posts = PostRepository(session).list(
+        limit=limit, offset=offset, category=category, before=before
+    )
+    counts = InteractionRepository(session).like_counts([post.id for post in posts])
+    return [response(post, counts.get(post.id, 0)) for post in posts]
 
 
 @router.get("/interactions", response_model=InteractionSummary)
@@ -58,7 +75,9 @@ def _require_post(post_id: UUID, session: SessionDependency) -> Post:
 
 
 @router.post("/{post_id}/like", response_model=InteractionState)
-def toggle_like(post_id: UUID, user: CurrentUserDependency, session: SessionDependency) -> InteractionState:
+def toggle_like(
+    post_id: UUID, user: CurrentUserDependency, session: SessionDependency
+) -> InteractionState:
     _require_post(post_id, session)
     repository = InteractionRepository(session)
     liked = repository.toggle_like(post_id, user.id)
@@ -72,10 +91,12 @@ def toggle_like(post_id: UUID, user: CurrentUserDependency, session: SessionDepe
 
 
 @router.post("/{post_id}/favorite", response_model=InteractionState)
-def toggle_favorite(post_id: UUID, user: CurrentUserDependency, session: SessionDependency) -> InteractionState:
+def toggle_favorite(
+    post_id: UUID, user: CurrentUserDependency, session: SessionDependency
+) -> InteractionState:
     _require_post(post_id, session)
     repository = InteractionRepository(session)
-    favorited = repository.toggle_favorite(post_id, user.id)
+    repository.toggle_favorite(post_id, user.id)
     liked, favorited_ids = repository.summary(user.id)
     return InteractionState(
         post_id=post_id,

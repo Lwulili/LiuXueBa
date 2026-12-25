@@ -7,6 +7,7 @@ import android.net.Uri
 import android.os.Bundle
 import android.provider.Settings
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
@@ -66,7 +67,9 @@ import com.example.liuxueba.ui.theme.programCategoryColors
 import com.example.liuxueba.ui.theme.regionBadgeColors
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import com.example.liuxueba.ui.auth.AuthNotice
 import com.example.liuxueba.ui.auth.AuthRoute
 import com.example.liuxueba.ui.auth.AuthViewModel
 import com.example.liuxueba.ui.auth.canAccessConfiguredApi
@@ -74,6 +77,8 @@ import com.example.liuxueba.di.AppContainer
 import com.example.liuxueba.data.posts.PostsRepositoryException
 import com.example.liuxueba.domain.posts.CommunityPost
 import com.example.liuxueba.domain.posts.CommunityComment
+import com.example.liuxueba.domain.posts.ModerationRepository
+import com.example.liuxueba.domain.posts.PostCursor
 import com.example.liuxueba.domain.posts.PostsRepository
 import com.example.liuxueba.data.institution.InstitutionRepositoryException
 import com.example.liuxueba.domain.institution.Institution
@@ -82,6 +87,9 @@ import com.example.liuxueba.ui.institution.OfficialSourceLink
 import com.example.liuxueba.ui.institution.ProgramChoice
 import com.example.liuxueba.ui.institution.ProgramComparisonBar
 import com.example.liuxueba.ui.institution.ProgramComparisonDialog
+import com.example.liuxueba.ui.common.SEARCH_CHARACTER_LIMIT
+import com.example.liuxueba.ui.common.TextDraft
+import com.example.liuxueba.ui.moderation.PostManagementPage
 import com.example.liuxueba.ui.profile.ProfilePage
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
@@ -105,6 +113,7 @@ class MainActivity : ComponentActivity() {
                 MainScreen(
                     authViewModel = authViewModel,
                     postsRepository = postsRepository,
+                    moderationRepository = postsRepository,
                     institutionRepository = institutionRepository,
                     apiAccessAllowed = apiAccessAllowed,
                     onRequestApiAccess = {
@@ -131,6 +140,7 @@ class MainActivity : ComponentActivity() {
 private fun MainScreen(
     authViewModel: AuthViewModel,
     postsRepository: PostsRepository,
+    moderationRepository: ModerationRepository,
     institutionRepository: InstitutionRepository,
     apiAccessAllowed: Boolean,
     onRequestApiAccess: () -> Unit,
@@ -138,6 +148,8 @@ private fun MainScreen(
 ) {
     var selectedTab by rememberSaveable { mutableIntStateOf(0) }
     var showAuthPage by rememberSaveable { mutableStateOf(false) }
+    val admin = authViewModel.currentUser?.takeIf { it.role == "admin" }
+    var showPostManagement by rememberSaveable(admin?.id) { mutableStateOf(false) }
     var openPrograms by rememberSaveable { mutableStateOf(false) }
     var pendingPostToOpen by remember { mutableStateOf<CommunityPost?>(null) }
     val tabStateHolder = rememberSaveableStateHolder()
@@ -152,6 +164,21 @@ private fun MainScreen(
 
     if (showAuthPage) {
         AuthRoute(viewModel = authViewModel, onExit = { showAuthPage = false })
+        return
+    }
+
+    if (admin != null && showPostManagement) {
+        val onBack = { showPostManagement = false }
+        BackHandler(onBack = onBack)
+        if (apiAccessAllowed) {
+            PostManagementPage(repository = moderationRepository, onBack = onBack)
+        } else {
+            Scaffold { padding ->
+                AppBackgroundLayer(Modifier.padding(padding)) {
+                    LocalApiPermissionPage(onRequestApiAccess, onOpenPermissionSettings, onBack)
+                }
+            }
+        }
         return
     }
 
@@ -239,7 +266,7 @@ private fun MainScreen(
                         postsRepository = postsRepository,
                         isLoggedIn = authViewModel.currentUser != null,
                         currentUserId = authViewModel.currentUser?.id,
-                        isAdmin = authViewModel.currentUser?.role == "admin",
+                        isAdmin = admin != null,
                         initialPostToOpen = pendingPostToOpen,
                         onConsumedInitialPost = { pendingPostToOpen = null },
                         onRequireLogin = {
@@ -257,6 +284,8 @@ private fun MainScreen(
                     3 -> ProfilePage(
                         user = authViewModel.currentUser,
                         isRestoringSession = authViewModel.uiState.isRestoringSession,
+                        sessionRestoreFailed = authViewModel.uiState.notice == AuthNotice.SESSION_RESTORE_FAILED,
+                        onRetrySessionRestore = authViewModel::retrySessionRestore,
                         isUpdatingProfile = authViewModel.uiState.isUpdatingProfile,
                         profileError = authViewModel.uiState.profileError?.let { profileErrorMessage(it) },
                         onLogoutClick = authViewModel::logout,
@@ -274,7 +303,8 @@ private fun MainScreen(
                         onOpenPost = { post ->
                             pendingPostToOpen = post
                             selectedTab = 1
-                        }
+                        },
+                        onOpenPostManagement = { showPostManagement = true }
                     )
                 }
             }
@@ -283,8 +313,15 @@ private fun MainScreen(
 }
 
 @Composable
-private fun LocalApiPermissionPage(onRequest: () -> Unit, onOpenSettings: () -> Unit) {
+private fun LocalApiPermissionPage(
+    onRequest: () -> Unit,
+    onOpenSettings: () -> Unit,
+    onBack: (() -> Unit)? = null
+) {
     PageContainer {
+        if (onBack != null) {
+            TextButton(onClick = onBack) { Text(stringResource(R.string.moderation_back)) }
+        }
         Text(
             stringResource(R.string.local_api_permission_title),
             style = MaterialTheme.typography.headlineSmall
@@ -330,7 +367,7 @@ fun HomePage(
     onOpenPrograms: () -> Unit = {},
     onOpenPost: (CommunityPost) -> Unit = {}
 ) {
-    var keyword by remember { mutableStateOf("") }
+    var keyword by rememberSaveable(stateSaver = TextDraft.Saver) { mutableStateOf(TextDraft()) }
     var posts by remember { mutableStateOf<List<CommunityPost>>(emptyList()) }
     var institutions by remember { mutableStateOf<List<Institution>>(emptyList()) }
     var isLoadingPosts by remember { mutableStateOf(false) }
@@ -374,7 +411,8 @@ fun HomePage(
         institutionsLoadFailed -> "院校资料暂时无法加载"
         else -> null
     }
-    val query = keyword.trim()
+    val searchError = keyword.error("搜索词", SEARCH_CHARACTER_LIMIT)
+    val query = keyword.text.takeIf { searchError == null }.orEmpty()
     val matchingPosts = posts.filter { post ->
         query.isNotEmpty() && (post.title.contains(query, true) || post.content.contains(query, true) || post.category.contains(query, true))
     }
@@ -447,9 +485,10 @@ fun HomePage(
         Spacer(Modifier.height(8.dp))
 
         OutlinedTextField(
-            value = keyword,
-            onValueChange = { keyword = it },
+            value = keyword.input,
+            onValueChange = { keyword = keyword.updated(it, SEARCH_CHARACTER_LIMIT) },
             modifier = Modifier.fillMaxWidth(),
+            isError = searchError != null,
             leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = "搜索") },
             placeholder = { Text("搜索大学、专业、国家或留学经验") },
             shape = RoundedCornerShape(14.dp),
@@ -459,6 +498,9 @@ fun HomePage(
             ),
             singleLine = true
         )
+        searchError?.let { message ->
+            Text(message, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+        }
 
         if (isLoadingHome && posts.isEmpty() && institutions.isEmpty()) {
             Spacer(Modifier.height(8.dp))
@@ -610,6 +652,11 @@ fun HomePage(
 }
 
 // 社区页面
+private const val COMMUNITY_PAGE_SIZE = 20
+private const val POST_TITLE_LIMIT = 100
+private const val POST_BODY_LIMIT = 10_000
+private const val COMMENT_LIMIT = 2_000
+
 @Composable
 fun CommunityPage(
     postsRepository: PostsRepository,
@@ -625,15 +672,18 @@ fun CommunityPage(
         "全部", "申请经验", "留学生活", "选校讨论", "就业交流"
     )
 
-    var posts by remember { mutableStateOf<List<CommunityPost>>(emptyList()) }
-    var isLoadingPosts by remember { mutableStateOf(true) }
-    var postsError by remember { mutableStateOf<String?>(null) }
+    var selectedCategory by rememberSaveable { mutableStateOf("全部") }
+    var posts by remember(postsRepository, selectedCategory) { mutableStateOf<List<CommunityPost>>(emptyList()) }
+    var isLoadingPosts by remember(postsRepository, selectedCategory) { mutableStateOf(true) }
+    var postsError by remember(postsRepository, selectedCategory) { mutableStateOf<String?>(null) }
+    var nextPage by remember(postsRepository, selectedCategory) { mutableStateOf<PostCursor?>(null) }
+    var requestedPage by remember(postsRepository, selectedCategory) { mutableStateOf<PostCursor?>(null) }
+    var postsLoadVersion by remember(postsRepository, selectedCategory) { mutableIntStateOf(0) }
     var isPublishing by remember { mutableStateOf(false) }
     var publishError by remember { mutableStateOf<String?>(null) }
 
-    var selectedCategory by remember { mutableStateOf("全部") }
-    var showCreateDialog by remember { mutableStateOf(false) }
-    var selectedPost by remember { mutableStateOf<CommunityPost?>(null) }
+    var showCreateDialog by rememberSaveable(currentUserId) { mutableStateOf(false) }
+    var selectedPostId by rememberSaveable { mutableStateOf<String?>(null) }
 
     var likedPostIds by remember {
         mutableStateOf(setOf<String>())
@@ -647,10 +697,13 @@ fun CommunityPage(
     var detailPost by remember { mutableStateOf<CommunityPost?>(null) }
     var isLoadingDetail by remember { mutableStateOf(false) }
     var detailError by remember { mutableStateOf<String?>(null) }
+    var detailLoadVersion by remember { mutableIntStateOf(0) }
     var comments by remember { mutableStateOf<List<CommunityComment>>(emptyList()) }
     var isLoadingComments by remember { mutableStateOf(false) }
     var commentsError by remember { mutableStateOf<String?>(null) }
-    var commentDraft by remember { mutableStateOf("") }
+    var commentDraft by rememberSaveable(currentUserId, stateSaver = TextDraft.Saver) {
+        mutableStateOf(TextDraft())
+    }
     var isSendingComment by remember { mutableStateOf(false) }
     var commentSendError by remember { mutableStateOf<String?>(null) }
     var commentsLoadVersion by remember { mutableIntStateOf(0) }
@@ -662,11 +715,27 @@ fun CommunityPage(
         if (isLoggedIn) action() else onRequireLogin()
     }
 
-    suspend fun refreshPosts() {
+    fun loadPosts(before: PostCursor? = null) {
+        requestedPage = before
         isLoadingPosts = true
         postsError = null
+        postsLoadVersion++
+    }
+
+    LaunchedEffect(postsRepository, selectedCategory, postsLoadVersion) {
+        isLoadingPosts = true
+        val before = requestedPage
         try {
-            posts = postsRepository.listPosts()
+            val page = postsRepository.listPosts(
+                limit = COMMUNITY_PAGE_SIZE + 1,
+                category = selectedCategory.takeUnless { it == "全部" },
+                before = before
+            )
+            val visible = page.take(COMMUNITY_PAGE_SIZE)
+            posts = if (before == null) visible else (posts + visible).distinctBy(CommunityPost::id)
+            nextPage = visible.lastOrNull()?.let { last ->
+                PostCursor(last.createdAt, last.id).takeIf { page.size > COMMUNITY_PAGE_SIZE && it != before }
+            }
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (error: Exception) {
@@ -676,20 +745,27 @@ fun CommunityPage(
         }
     }
 
-    LaunchedEffect(postsRepository) {
-        refreshPosts()
+    fun openPost(post: CommunityPost) {
+        selectedPostId = post.id
+        detailPost = post
+        detailError = null
+        interactionError = null
+        comments = emptyList()
+        commentDraft = TextDraft()
+        commentsError = null
+        commentSendError = null
+    }
+
+    fun closePost() {
+        showDeleteConfirm = false
+        selectedPostId = null
+        detailPost = null
+        commentDraft = TextDraft()
     }
 
     LaunchedEffect(initialPostToOpen) {
         val target = initialPostToOpen ?: return@LaunchedEffect
-        selectedPost = target
-        detailPost = target
-        detailError = null
-        interactionError = null
-        comments = emptyList()
-        commentDraft = ""
-        commentsError = null
-        commentSendError = null
+        openPost(target)
         onConsumedInitialPost()
     }
 
@@ -713,8 +789,8 @@ fun CommunityPage(
         }
     }
 
-    LaunchedEffect(postsRepository, selectedPost?.id) {
-        val postId = selectedPost?.id ?: return@LaunchedEffect
+    LaunchedEffect(postsRepository, selectedPostId, detailLoadVersion) {
+        val postId = selectedPostId ?: return@LaunchedEffect
         isLoadingDetail = true
         detailError = null
         try {
@@ -722,14 +798,16 @@ fun CommunityPage(
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (error: Exception) {
-            detailError = (error as? PostsRepositoryException)?.userMessage ?: "帖子详情加载失败"
+            val failure = error as? PostsRepositoryException
+            if (failure?.statusCode == 404) detailPost = null
+            detailError = failure?.userMessage ?: "帖子详情加载失败"
         } finally {
             isLoadingDetail = false
         }
     }
 
-    LaunchedEffect(postsRepository, selectedPost?.id, commentsLoadVersion) {
-        val postId = selectedPost?.id ?: return@LaunchedEffect
+    LaunchedEffect(postsRepository, selectedPostId, commentsLoadVersion) {
+        val postId = selectedPostId ?: return@LaunchedEffect
         isLoadingComments = true
         commentsError = null
         try {
@@ -743,144 +821,118 @@ fun CommunityPage(
         }
     }
 
-    val filteredPosts = posts.filter {
-        selectedCategory == "全部" ||
-                it.category == selectedCategory
-    }
-
-    PageContainer {
-
-        Text(
-            "留学社区",
-            style = MaterialTheme.typography.headlineLarge
-        )
-
-        Spacer(Modifier.height(8.dp))
-
-        Text(
-            "与申请者和在读留学生交流经验",
-            color = MaterialTheme.colorScheme.secondary
-        )
-
-        Spacer(Modifier.height(20.dp))
-
-        Button(
-            onClick = { authorize { showCreateDialog = true } },
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Text("＋ 发布帖子")
-        }
-
-        Spacer(Modifier.height(24.dp))
-
-        Text(
-            "帖子分类",
-            style = MaterialTheme.typography.titleLarge
-        )
-
-        Spacer(Modifier.height(12.dp))
-
-        Row(
-            modifier = Modifier.horizontalScroll(
-                rememberScrollState()
-            ),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            categories.forEach { category ->
-                FilterChip(
-                    selected = selectedCategory == category,
-                    onClick = { selectedCategory = category },
-                    label = { Text(category) }
-                )
-            }
-        }
-
-        Spacer(Modifier.height(24.dp))
-
-        Text(
-            "社区动态 (${filteredPosts.size})",
-            style = MaterialTheme.typography.titleLarge
-        )
-
-        Spacer(Modifier.height(12.dp))
-
-        interactionError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-
-        if (isLoadingPosts && posts.isEmpty()) {
-            LinearProgressIndicator(Modifier.fillMaxWidth())
-        }
-
-        postsError?.let { message ->
-            Text(message, color = MaterialTheme.colorScheme.error)
-            TextButton(onClick = { scope.launch { refreshPosts() } }) {
-                Text("重新加载")
-            }
-        }
-
-        AnimatedContent(
-            targetState = selectedCategory to filteredPosts,
-            transitionSpec = {
-                fadeIn(tween(200)).togetherWith(fadeOut(tween(140)))
-            },
-            label = "communityCategoryTransition"
-        ) { (activeCategory, currentPosts) ->
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 18.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        item {
             Column {
-                if (!isLoadingPosts && postsError == null && currentPosts.isEmpty()) {
+                Text("留学社区", style = MaterialTheme.typography.headlineLarge)
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    "与申请者和在读留学生交流经验",
+                    color = MaterialTheme.colorScheme.secondary
+                )
+                Spacer(Modifier.height(20.dp))
+                Button(
+                    onClick = { authorize { showCreateDialog = true } },
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text("＋ 发布帖子") }
+
+                Spacer(Modifier.height(24.dp))
+                Text("帖子分类", style = MaterialTheme.typography.titleLarge)
+                Spacer(Modifier.height(12.dp))
+                Row(
+                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    categories.forEach { category ->
+                        FilterChip(
+                            selected = selectedCategory == category,
+                            onClick = { selectedCategory = category },
+                            label = { Text(category) }
+                        )
+                    }
+                }
+
+                Spacer(Modifier.height(16.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("社区动态 (${posts.size})", style = MaterialTheme.typography.titleLarge)
+                    TextButton(onClick = { loadPosts() }, enabled = !isLoadingPosts) { Text("刷新") }
+                }
+                interactionError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                if (!isLoadingPosts && postsError == null && posts.isEmpty()) {
                     Text(
-                        if (activeCategory == "全部") "暂时还没有帖子，来发布第一篇吧！" else "该分类暂时没有帖子。",
+                        if (selectedCategory == "全部") "暂时还没有帖子，来发布第一篇吧！" else "该分类暂时没有帖子。",
                         color = MaterialTheme.colorScheme.secondary
                     )
                 }
+                if (requestedPage == null) {
+                    if (isLoadingPosts) LinearProgressIndicator(Modifier.fillMaxWidth())
+                    postsError?.let { message ->
+                        Text(message, color = MaterialTheme.colorScheme.error)
+                        TextButton(onClick = { loadPosts() }) { Text("重新加载") }
+                    }
+                }
+            }
+        }
 
-                currentPosts.forEach { post ->
+        items(posts, key = CommunityPost::id) { post ->
+            CommunityPostCard(
+                post = post,
+                liked = post.id in likedPostIds,
+                likeCount = likeCounts[post.id] ?: post.likes,
+                onClick = { openPost(post) }
+            )
+        }
 
-                    CommunityPostCard(
-                        post = post,
-                        liked = post.id in likedPostIds,
-                        likeCount = likeCounts[post.id] ?: post.likes,
-                        onClick = {
-                            selectedPost = post
-                            detailPost = post
-                            detailError = null
-                            interactionError = null
-                            comments = emptyList()
-                            commentDraft = ""
-                            commentsError = null
-                            commentSendError = null
-                        }
-                    )
-
-                    Spacer(Modifier.height(12.dp))
+        nextPage?.let { before ->
+            item {
+                Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                    if (requestedPage != null) {
+                        if (isLoadingPosts) LinearProgressIndicator(Modifier.fillMaxWidth())
+                        postsError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                    }
+                    OutlinedButton(onClick = { loadPosts(before) }, enabled = !isLoadingPosts) {
+                        Text(if (requestedPage != null && postsError != null) "重试加载更多" else "加载更多")
+                    }
                 }
             }
         }
     }
 
     // 发布帖子弹窗
-    if (showCreateDialog) {
+    if (showCreateDialog && isLoggedIn) {
         CreatePostDialog(
             onDismiss = {
                 showCreateDialog = false
                 publishError = null
             },
-            onPublish = { title, content, category ->
-                authorize {
-                    scope.launch {
-                        isPublishing = true
-                        publishError = null
-                        try {
-                            val createdPost = postsRepository.createPost(title, content, category)
-                            posts = listOf(createdPost) + posts
-                            refreshPosts()
+            onPublish = publish@{ title, content, category ->
+                if (isPublishing) return@publish
+                isPublishing = true
+                publishError = null
+                scope.launch {
+                    try {
+                        val createdPost = postsRepository.createPost(title, content, category)
+                        if (selectedCategory == "全部") {
+                            posts = listOf(createdPost) + posts.filterNot { it.id == createdPost.id }
+                            loadPosts()
+                        } else {
                             selectedCategory = "全部"
-                            showCreateDialog = false
-                        } catch (cancelled: CancellationException) {
-                            throw cancelled
-                        } catch (error: Exception) {
-                            publishError = (error as? PostsRepositoryException)?.userMessage ?: "帖子发布失败，请稍后重试"
-                        } finally {
-                            isPublishing = false
                         }
+                        showCreateDialog = false
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (error: Exception) {
+                        publishError = (error as? PostsRepositoryException)?.userMessage ?: "帖子发布失败，请稍后重试"
+                    } finally {
+                        isPublishing = false
                     }
                 }
             },
@@ -889,19 +941,42 @@ fun CommunityPage(
         )
     }
 
-    // 帖子详情弹窗
-    selectedPost?.let { post ->
+    val activePost = detailPost?.takeIf { it.id == selectedPostId }
+    if (selectedPostId != null && activePost == null) {
+        AlertDialog(
+            onDismissRequest = ::closePost,
+            title = { Text("帖子详情") },
+            text = {
+                val error = detailError
+                if (error == null || isLoadingDetail) {
+                    LinearProgressIndicator(Modifier.fillMaxWidth())
+                } else {
+                    Text(error, color = MaterialTheme.colorScheme.error)
+                }
+            },
+            confirmButton = { TextButton(onClick = ::closePost) { Text("关闭") } },
+            dismissButton = {
+                if (detailError != null && !isLoadingDetail) {
+                    TextButton(onClick = {
+                        detailLoadVersion++
+                        commentsLoadVersion++
+                    }) { Text("重新加载") }
+                }
+            }
+        )
+    }
 
-        val activePost = detailPost?.takeIf { it.id == post.id } ?: post
+    activePost?.let { post ->
         val liked = post.id in likedPostIds
-        val likeCount = likeCounts[post.id] ?: activePost.likes
-        val canDelete = currentUserId != null && (activePost.authorId == currentUserId || isAdmin)
+        val likeCount = likeCounts[post.id] ?: post.likes
+        val canDelete = currentUserId != null && (post.authorId == currentUserId || isAdmin)
 
         PostDetailDialog(
-            post = activePost,
+            post = post,
             liked = liked,
             likeCount = likeCount,
             saved = post.id in savedPostIds,
+            interactionEnabled = post.id !in interactionInFlight && !isDeletingPost && !isLoadingDetail,
             canDelete = canDelete,
             isDeleting = isDeletingPost,
             onDeleteClick = { showDeleteConfirm = true },
@@ -938,12 +1013,13 @@ fun CommunityPage(
             onRequireLogin = onRequireLogin,
             isLoading = isLoadingDetail,
             errorMessage = detailError,
+            onRetryDetail = { detailLoadVersion++ },
             comments = comments,
             isLoadingComments = isLoadingComments,
             commentsError = commentsError,
-            commentText = commentDraft,
+            commentDraft = if (isLoggedIn) commentDraft else TextDraft(),
             onCommentTextChange = {
-                commentDraft = it
+                commentDraft = commentDraft.updated(it, COMMENT_LIMIT)
                 commentSendError = null
             },
             isSendingComment = isSendingComment,
@@ -953,14 +1029,15 @@ fun CommunityPage(
                 if (!isLoggedIn) {
                     onRequireLogin()
                 } else if (content.isNotBlank() && !isSendingComment) {
+                    isSendingComment = true
+                    commentSendError = null
                     scope.launch {
-                        isSendingComment = true
-                        commentSendError = null
                         try {
                             val createdComment = postsRepository.createComment(post.id, content)
-                            if (selectedPost?.id == post.id) {
-                                comments = comments + createdComment
-                                commentDraft = ""
+                            if (selectedPostId == post.id) {
+                                comments = (comments + createdComment).distinctBy(CommunityComment::id)
+                                commentDraft = TextDraft()
+                                commentsLoadVersion++
                             }
                         } catch (cancelled: CancellationException) {
                             throw cancelled
@@ -974,11 +1051,7 @@ fun CommunityPage(
                 }
             },
             onDismiss = {
-                if (!isDeletingPost) {
-                    showDeleteConfirm = false
-                    selectedPost = null
-                    detailPost = null
-                }
+                if (!isDeletingPost && !isSendingComment) closePost()
             }
         )
 
@@ -986,22 +1059,22 @@ fun CommunityPage(
             AlertDialog(
                 onDismissRequest = { if (!isDeletingPost) showDeleteConfirm = false },
                 title = { Text("确认删除帖子") },
-                text = { Text("确定要删除《${activePost.title}》吗？删除后帖子及其评论将无法恢复。") },
+                text = { Text("确定要删除《${post.title}》吗？删除后帖子及其评论将无法恢复。") },
                 confirmButton = {
                     TextButton(
                         enabled = !isDeletingPost,
-                        onClick = {
+                        onClick = delete@{
+                            if (isDeletingPost) return@delete
+                            isDeletingPost = true
                             scope.launch {
-                                isDeletingPost = true
                                 interactionError = null
                                 try {
                                     postsRepository.deletePost(post.id)
                                     posts = posts.filterNot { it.id == post.id }
                                     likedPostIds = likedPostIds - post.id
                                     savedPostIds = savedPostIds - post.id
-                                    showDeleteConfirm = false
-                                    selectedPost = null
-                                    detailPost = null
+                                    closePost()
+                                    loadPosts()
                                 } catch (cancelled: CancellationException) {
                                     throw cancelled
                                 } catch (error: Exception) {
@@ -1134,28 +1207,31 @@ fun CommunityPostCard(
 
 // 发布帖子弹窗
 @Composable
-fun CreatePostDialog(
+private fun CreatePostDialog(
     onDismiss: () -> Unit,
     onPublish: (String, String, String) -> Unit,
     isPublishing: Boolean = false,
     errorMessage: String? = null
 ) {
-    var title by remember { mutableStateOf("") }
-    var content by remember { mutableStateOf("") }
-    var category by remember { mutableStateOf("申请经验") }
-    val trimmedTitle = title.trim()
-    val trimmedContent = content.trim()
-    val titleError = if (trimmedTitle.length > 100) "标题最多 100 个字符" else null
-    val contentError = if (trimmedContent.length > 10000) "正文最多 10000 个字符" else null
+    var title by rememberSaveable(stateSaver = TextDraft.Saver) { mutableStateOf(TextDraft()) }
+    var content by rememberSaveable(stateSaver = TextDraft.Saver) { mutableStateOf(TextDraft()) }
+    var category by rememberSaveable { mutableStateOf("申请经验") }
+    val titleError = title.error("标题", POST_TITLE_LIMIT, required = true)
+    val contentError = content.error("正文", POST_BODY_LIMIT, required = true)
 
     val categories = listOf(
         "申请经验", "留学生活", "选校讨论", "就业交流"
     )
 
     AlertDialog(
-        onDismissRequest = onDismiss,
+        onDismissRequest = { if (!isPublishing) onDismiss() },
         title = {
-            Text("发布新帖子")
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("发布新帖子")
+                errorMessage?.let {
+                    Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
+                }
+            }
         },
         text = {
             Column(
@@ -1166,11 +1242,11 @@ fun CreatePostDialog(
             ) {
 
                 OutlinedTextField(
-                    value = title,
-                    onValueChange = { title = it },
+                    value = title.input,
+                    onValueChange = { title = title.updated(it, POST_TITLE_LIMIT) },
                     label = { Text("帖子标题") },
                     placeholder = { Text("请输入帖子标题") },
-                    supportingText = { Text(titleError ?: "${trimmedTitle.length}/100") },
+                    supportingText = { Text(titleError ?: "${title.characterCount}/$POST_TITLE_LIMIT") },
                     isError = titleError != null,
                     modifier = Modifier.fillMaxWidth(),
                     enabled = !isPublishing,
@@ -1180,15 +1256,16 @@ fun CreatePostDialog(
                 Spacer(Modifier.height(12.dp))
 
                 OutlinedTextField(
-                    value = content,
-                    onValueChange = { content = it },
+                    value = content.input,
+                    onValueChange = { content = content.updated(it, POST_BODY_LIMIT) },
                     label = { Text("帖子内容") },
                     placeholder = { Text("分享你的留学经历或问题...") },
-                    supportingText = { Text(contentError ?: "${trimmedContent.length}/10000") },
+                    supportingText = { Text(contentError ?: "${content.characterCount}/$POST_BODY_LIMIT") },
                     isError = contentError != null,
                     modifier = Modifier.fillMaxWidth(),
                     enabled = !isPublishing,
-                    minLines = 4
+                    minLines = 4,
+                    maxLines = 8
                 )
 
                 Spacer(Modifier.height(16.dp))
@@ -1208,20 +1285,19 @@ fun CreatePostDialog(
                         label = { Text(item) }
                     )
                 }
-                errorMessage?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             }
         },
         confirmButton = {
             TextButton(
-                enabled = trimmedTitle.isNotEmpty() &&
-                        trimmedContent.isNotEmpty() &&
+                enabled = title.text.isNotEmpty() &&
+                        content.text.isNotEmpty() &&
                         titleError == null &&
                         contentError == null &&
                         !isPublishing,
                 onClick = {
                     onPublish(
-                        trimmedTitle,
-                        trimmedContent,
+                        title.text,
+                        content.text,
                         category
                     )
                 }
@@ -1240,11 +1316,12 @@ fun CreatePostDialog(
 // 帖子详情弹窗
 
 @Composable
-fun PostDetailDialog(
+private fun PostDetailDialog(
     post: CommunityPost,
     liked: Boolean,
     likeCount: Int = post.likes,
     saved: Boolean,
+    interactionEnabled: Boolean,
     canDelete: Boolean = false,
     isDeleting: Boolean = false,
     onDeleteClick: () -> Unit = {},
@@ -1255,10 +1332,11 @@ fun PostDetailDialog(
     onRequireLogin: () -> Unit,
     isLoading: Boolean,
     errorMessage: String?,
+    onRetryDetail: () -> Unit,
     comments: List<CommunityComment>,
     isLoadingComments: Boolean,
     commentsError: String?,
-    commentText: String,
+    commentDraft: TextDraft,
     onCommentTextChange: (String) -> Unit,
     isSendingComment: Boolean,
     commentSendError: String?,
@@ -1304,6 +1382,7 @@ fun PostDetailDialog(
                 errorMessage?.let { message ->
                     Spacer(Modifier.height(8.dp))
                     Text(message, color = MaterialTheme.colorScheme.error)
+                    TextButton(onClick = onRetryDetail, enabled = !isLoading) { Text("重新加载帖子") }
                 }
 
                 Spacer(Modifier.height(16.dp))
@@ -1317,20 +1396,20 @@ fun PostDetailDialog(
 
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     if (liked) {
-                        FilledTonalButton(onClick = onLike) {
+                        FilledTonalButton(onClick = onLike, enabled = interactionEnabled) {
                             Text("♥ 已点赞")
                         }
                     } else {
-                        OutlinedButton(onClick = onLike) {
+                        OutlinedButton(onClick = onLike, enabled = interactionEnabled) {
                             Text("♡ 点赞")
                         }
                     }
                     if (saved) {
-                        FilledTonalButton(onClick = onSave) {
+                        FilledTonalButton(onClick = onSave, enabled = interactionEnabled) {
                             Text("★ 已收藏")
                         }
                     } else {
-                        OutlinedButton(onClick = onSave) {
+                        OutlinedButton(onClick = onSave, enabled = interactionEnabled) {
                             Text("☆ 收藏")
                         }
                     }
@@ -1399,18 +1478,18 @@ fun PostDetailDialog(
                 Spacer(Modifier.height(12.dp))
 
                 // 评论输入框
-                val trimmedComment = commentText.trim()
-                val commentLengthError = if (trimmedComment.length > 2000) "评论最多 2000 个字符" else null
+                val commentError = commentDraft.error("评论", COMMENT_LIMIT, required = true)
                 Box(Modifier.fillMaxWidth()) {
                     OutlinedTextField(
-                        value = commentText,
+                        value = commentDraft.input,
                         onValueChange = onCommentTextChange,
                         modifier = Modifier.fillMaxWidth(),
                         label = { Text("发表评论") },
                         placeholder = { Text("分享你的想法...") },
-                        supportingText = { Text(commentLengthError ?: "${trimmedComment.length}/2000") },
-                        isError = commentLengthError != null,
+                        supportingText = { Text(commentError ?: "${commentDraft.characterCount}/$COMMENT_LIMIT") },
+                        isError = commentError != null,
                         readOnly = !isLoggedIn,
+                        enabled = !isSendingComment,
                         minLines = 2,
                         maxLines = 4
                     )
@@ -1427,9 +1506,10 @@ fun PostDetailDialog(
 
                 Button(
                     onClick = {
-                        onSendComment(trimmedComment)
+                        onSendComment(commentDraft.text)
                     },
-                    enabled = !isSendingComment && (!isLoggedIn || (trimmedComment.isNotEmpty() && commentLengthError == null)),
+                    enabled = !isSendingComment && !isDeleting &&
+                            (!isLoggedIn || (commentDraft.text.isNotEmpty() && commentError == null)),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Text(if (isSendingComment) "发送中…" else "发送评论")
@@ -1438,7 +1518,7 @@ fun PostDetailDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = onDismiss, enabled = !isDeleting) {
+            TextButton(onClick = onDismiss, enabled = !isDeleting && !isSendingComment) {
                 Text("关闭")
             }
         },
@@ -1493,8 +1573,8 @@ fun InstitutionPage(
     onProgramsOpened: () -> Unit = {}
 ) {
     var selectedSection by rememberSaveable { mutableIntStateOf(0) } // 0=院校，1=专业
-    var universityKeyword by rememberSaveable { mutableStateOf("") }
-    var programKeyword by rememberSaveable { mutableStateOf("") }
+    var universityKeyword by rememberSaveable(stateSaver = TextDraft.Saver) { mutableStateOf(TextDraft()) }
+    var programKeyword by rememberSaveable(stateSaver = TextDraft.Saver) { mutableStateOf(TextDraft()) }
     var selectedProgramCategory by rememberSaveable { mutableStateOf("全部") }
     var comparisonIds by rememberSaveable { mutableStateOf(arrayListOf<String>()) }
     var showComparison by rememberSaveable { mutableStateOf(false) }
@@ -1624,26 +1704,29 @@ fun InstitutionPage(
     val programCategories = listOf("全部") +
             allPrograms.map { it.program.category }.distinct()
 
-    val filteredUniversities = universities.filter { university ->
-        university.name.contains(universityKeyword, ignoreCase = true) ||
-                university.nameCn.contains(universityKeyword, ignoreCase = true) ||
-                university.location.contains(universityKeyword, ignoreCase = true)
+    val universitySearchError = universityKeyword.error("搜索词", SEARCH_CHARACTER_LIMIT)
+    val programSearchError = programKeyword.error("搜索词", SEARCH_CHARACTER_LIMIT)
+    val universityQuery = universityKeyword.text
+    val programQuery = programKeyword.text
+    val filteredUniversities = remember(universities, universityQuery, universitySearchError) {
+        if (universitySearchError != null) emptyList() else universities.filter { university ->
+            university.name.contains(universityQuery, ignoreCase = true) ||
+                    university.nameCn.contains(universityQuery, ignoreCase = true) ||
+                    university.location.contains(universityQuery, ignoreCase = true)
+        }
     }
-
-    val filteredPrograms = allPrograms.filter { (university, program) ->
-        val categoryMatches =
-            selectedProgramCategory == "全部" ||
-                    program.category == selectedProgramCategory
-
-        val keywordMatches =
-            program.name.contains(programKeyword, ignoreCase = true) ||
-                    program.nameCn.contains(programKeyword, ignoreCase = true) ||
-                    university.name.contains(programKeyword, ignoreCase = true) ||
-                    university.nameCn.contains(programKeyword, ignoreCase = true) ||
-                    university.location.contains(programKeyword, ignoreCase = true)
-
-        categoryMatches && keywordMatches
+    val filteredPrograms = remember(allPrograms, programQuery, programSearchError, selectedProgramCategory) {
+        if (programSearchError != null) emptyList() else allPrograms.filter { (university, program) ->
+            val categoryMatches = selectedProgramCategory == "全部" || program.category == selectedProgramCategory
+            val keywordMatches = program.name.contains(programQuery, ignoreCase = true) ||
+                    program.nameCn.contains(programQuery, ignoreCase = true) ||
+                    university.name.contains(programQuery, ignoreCase = true) ||
+                    university.nameCn.contains(programQuery, ignoreCase = true) ||
+                    university.location.contains(programQuery, ignoreCase = true)
+            categoryMatches && keywordMatches
+        }
     }
+    val activeSearchError = if (selectedSection == 0) universitySearchError else programSearchError
 
     Column(
         modifier = Modifier
@@ -1693,15 +1776,16 @@ fun InstitutionPage(
 
         // 固定区域：搜索框
         OutlinedTextField(
-            value = if (selectedSection == 0) universityKeyword else programKeyword,
+            value = if (selectedSection == 0) universityKeyword.input else programKeyword.input,
             onValueChange = { value ->
                 if (selectedSection == 0) {
-                    universityKeyword = value
+                    universityKeyword = universityKeyword.updated(value, SEARCH_CHARACTER_LIMIT)
                 } else {
-                    programKeyword = value
+                    programKeyword = programKeyword.updated(value, SEARCH_CHARACTER_LIMIT)
                 }
             },
             modifier = Modifier.fillMaxWidth(),
+            isError = activeSearchError != null,
             leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = "搜索") },
             shape = RoundedCornerShape(14.dp),
             colors = OutlinedTextFieldDefaults.colors(
@@ -1719,6 +1803,9 @@ fun InstitutionPage(
             },
             singleLine = true
         )
+        activeSearchError?.let { message ->
+            Text(message, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+        }
 
         // 固定区域：专业分类，仅专业页显示
         AnimatedVisibility(
@@ -1755,7 +1842,7 @@ fun InstitutionPage(
         Spacer(Modifier.height(12.dp))
 
         // 列表区域：只让下方列表滚动，顶部控件保持可见
-        AnimatedContent(
+        if (activeSearchError == null) AnimatedContent(
             targetState = selectedSection,
             modifier = Modifier
                 .fillMaxWidth()
@@ -1770,7 +1857,7 @@ fun InstitutionPage(
             label = "institutionSectionTransition"
         ) { section ->
             Column(Modifier.fillMaxSize()) {
-                if (section == 0) {
+                if (section == 0 && universitySearchError == null) {
             Text(
                 text = "全部院校（${filteredUniversities.size}）",
                 style = MaterialTheme.typography.titleMedium
@@ -1850,7 +1937,7 @@ fun InstitutionPage(
                     }
                 }
             }
-        } else {
+        } else if (section == 1 && programSearchError == null) {
             Text(
                 text = "专业列表（${filteredPrograms.size}）",
                 style = MaterialTheme.typography.titleMedium

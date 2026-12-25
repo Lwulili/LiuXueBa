@@ -49,3 +49,13 @@ class InteractionRepository:
     def like_count(self, post_id: UUID) -> int:
         statement = select(func.count()).select_from(PostLike).where(PostLike.post_id == post_id)
         return self.session.scalar(statement) or 0
+
+    def like_counts(self, post_ids: list[UUID]) -> dict[UUID, int]:
+        if not post_ids:
+            return {}
+        statement = (
+            select(PostLike.post_id, func.count())
+            .where(PostLike.post_id.in_(post_ids))
+            .group_by(PostLike.post_id)
+        )
+        return {post_id: count for post_id, count in self.session.execute(statement)}

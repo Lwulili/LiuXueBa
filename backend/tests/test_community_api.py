@@ -1,5 +1,6 @@
 from uuid import UUID
 
+import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import update
 
@@ -110,3 +111,83 @@ def test_admin_hide_and_restore_preserve_interaction_history(client, database_en
         "liked_post_ids": [post_id],
         "favorited_post_ids": [post_id],
     }
+
+
+def test_community_text_is_trimmed_before_limits_and_round_trips_unicode(client):
+    _, headers = register_member(client, "writer")
+    title = "🎓" * 100
+    content = "学" * 10000
+    post = client.post(
+        "/posts",
+        json={**POST, "title": f" \t{title}　", "content": f"\n{content} "},
+        headers=headers,
+    )
+    assert post.status_code == 201
+    post_path = "/posts/" + post.json()["id"]
+    stored = client.get(post_path).json()
+    assert (stored["title"], stored["content"]) == (title, content)
+
+    comment = "🎓" * 2000
+    response = client.post(
+        f"{post_path}/comments", json={"content": f" {comment}\n"}, headers=headers
+    )
+    assert response.status_code == 201
+    assert response.json()["content"] == comment
+    for invalid in (" \t　", "学" * 2001, "text\x00"):
+        assert (
+            client.post(
+                f"{post_path}/comments", json={"content": invalid}, headers=headers
+            ).status_code
+            == 422
+        )
+    assert client.get(f"{post_path}/comments").json() == [response.json()]
+
+
+@pytest.mark.parametrize(
+    "changes",
+    [{"title": " "}, {"title": "🎓" * 101}, {"content": "学" * 10001}, {"content": "text\x00"}],
+)
+def test_invalid_community_post_never_reaches_storage(client, changes):
+    _, headers = register_member(client, "writer")
+    assert client.post("/posts", json={**POST, **changes}, headers=headers).status_code == 422
+    assert client.get("/posts").json() == []
+
+
+@pytest.mark.parametrize(
+    "params",
+    [
+        {"offset": -1},
+        {"offset": 10**30},
+        {"limit": 0},
+        {"limit": 101},
+        {"category": "999"},
+        {"before_id": str(UUID(int=1))},
+    ],
+)
+def test_invalid_post_paging_parameters_return_input_error(client, params):
+    assert client.get("/posts", params=params).status_code == 422
+    assert client.get("/posts", params={"offset": 1000000}).json() == []
+
+
+def test_post_cursor_survives_an_insert_and_deleted_anchor(client):
+    _, headers = register_member(client, "writer")
+
+    def create(title, category="选校讨论"):
+        response = client.post(
+            "/posts", json={**POST, "title": title, "category": category}, headers=headers
+        )
+        assert response.status_code == 201
+        return response.json()
+
+    oldest = create("Oldest")
+    create("Other category", "留学生活")
+    anchor = create("Anchor")
+    client.post(f"/posts/{oldest['id']}/like", headers=headers).raise_for_status()
+    params = {"category": "选校讨论", "limit": 1}
+    assert client.get("/posts", params=params).json() == [anchor]
+
+    create("Newer than the anchor")
+    assert client.delete(f"/posts/{anchor['id']}", headers=headers).status_code == 204
+    cursor = {"before_id": anchor["id"], "before_created_at": anchor["created_at"]}
+    assert client.get("/posts", params={**params, **cursor}).json() == [{**oldest, "likes": 1}]
+    assert client.get("/posts", params={**params, **cursor, "offset": 1}).status_code == 422

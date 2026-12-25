@@ -1,8 +1,9 @@
 from __future__ import annotations
 
+from datetime import datetime
 from uuid import UUID
 
-from sqlalchemy import select
+from sqlalchemy import select, tuple_
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session, joinedload
 
@@ -14,7 +15,14 @@ class PostRepository:
     def __init__(self, session: Session) -> None:
         self.session = session
 
-    def list(self, *, limit: int, offset: int) -> list[Post]:
+    def list(
+        self,
+        *,
+        limit: int,
+        offset: int,
+        category: str | None = None,
+        before: tuple[datetime, UUID] | None = None,
+    ) -> list[Post]:
         statement = (
             select(Post)
             .options(joinedload(Post.author))
@@ -23,6 +31,10 @@ class PostRepository:
             .limit(limit)
             .offset(offset)
         )
+        if category is not None:
+            statement = statement.where(Post.category == category)
+        if before is not None:
+            statement = statement.where(tuple_(Post.created_at, Post.id) < before)
         return list(self.session.scalars(statement).all())
 
     def get(self, post_id: UUID) -> Post | None:

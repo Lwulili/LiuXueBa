@@ -7,6 +7,8 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isDisplayed
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -48,7 +50,7 @@ class InstitutionComparisonTest {
         }
 
         compose.onNodeWithText("专业").performClick()
-        openProgram("星河大学")
+        openProgram("　 星河大学 ")
         compose.onNodeWithText("加入对比").performClick()
         compose.onNodeWithText("关闭").performClick()
         compose.onNodeWithText("专业对比（1/2）").assertIsDisplayed()
@@ -81,6 +83,26 @@ class InstitutionComparisonTest {
         compose.onNodeWithText("专业对比（1/2）").assertIsDisplayed()
         compose.onNodeWithText("清空").performClick()
         compose.onNodeWithText("专业对比（0/2）").assertIsDisplayed()
+    }
+
+    @Test
+    fun pastedUniversityNameTrimsWhitespaceAndOverlongSearchCanBeCorrected() {
+        compose.setContent { LiuXueBaTheme { InstitutionPage(Catalog()) } }
+        val searchField = compose.onNode(hasSetTextAction())
+        val universityCard = hasText("星河大学") and !hasSetTextAction()
+
+        searchField.performTextReplacement("　星河大学 ")
+        compose.onNode(universityCard).assertIsDisplayed()
+
+        searchField.performTextReplacement("9".repeat(300))
+        compose.waitUntil(5_000) {
+            compose.onNodeWithText("搜索词最多 80 个字符").isDisplayed() &&
+                !compose.onNode(universityCard).isDisplayed()
+        }
+
+        searchField.performTextReplacement("星河大学")
+        compose.onNodeWithText("搜索词最多 80 个字符").assertDoesNotExist()
+        compose.onNode(universityCard).assertIsDisplayed()
     }
 
     private fun openProgram(school: String) {

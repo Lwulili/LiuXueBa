@@ -17,18 +17,19 @@ def list_institutions(
     session: SessionDependency,
     keyword: Annotated[str | None, Query(max_length=80)] = None,
 ) -> list[University]:
-    statement = select(University).options(joinedload(University.programs)).order_by(University.name_cn)
-    if keyword and keyword.strip():
-        value = f"%{keyword.strip()}%"
+    statement = (
+        select(University).options(joinedload(University.programs)).order_by(University.name_cn)
+    )
+    if query := (keyword or "").strip():
         statement = statement.where(
             or_(
-                University.name.ilike(value),
-                University.name_cn.ilike(value),
+                University.name.icontains(query, autoescape=True),
+                University.name_cn.icontains(query, autoescape=True),
                 University.programs.any(
                     or_(
-                        Program.name.ilike(value),
-                        Program.name_cn.ilike(value),
-                        Program.category.ilike(value),
+                        Program.name.icontains(query, autoescape=True),
+                        Program.name_cn.icontains(query, autoescape=True),
+                        Program.category.icontains(query, autoescape=True),
                     )
                 ),
             )

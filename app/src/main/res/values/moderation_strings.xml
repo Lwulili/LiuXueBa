@@ -1,0 +1,15 @@
+<resources>
+    <string name="moderation_title">帖子管理</string>
+    <string name="moderation_profile_description">下架帖子，或恢复已下架的帖子</string>
+    <string name="moderation_back">返回</string>
+    <string name="moderation_refresh">刷新</string>
+    <string name="moderation_empty">暂无帖子</string>
+    <string name="moderation_load_failed">帖子列表加载失败，请刷新重试</string>
+    <string name="moderation_update_failed">操作失败，请稍后重试</string>
+    <string name="moderation_visible">可见</string>
+    <string name="moderation_hidden">已下架</string>
+    <string name="moderation_hide">下架</string>
+    <string name="moderation_restore">恢复</string>
+    <string name="moderation_saving">处理中…</string>
+    <string name="moderation_post_metadata">%1$s · %2$s · %3$s</string>
+</resources>

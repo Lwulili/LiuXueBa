@@ -8,6 +8,7 @@ import retrofit2.http.GET
 import retrofit2.http.Header
 import retrofit2.http.POST
 import retrofit2.http.Path
+import retrofit2.http.Query
 
 interface PostsApi {
     @GET("me/posts")
@@ -20,7 +21,27 @@ interface PostsApi {
     suspend fun myFavorites(@Header("Authorization") authorization: String): Response<List<PostDto>>
 
     @GET("posts")
-    suspend fun listPosts(): Response<List<PostDto>>
+    suspend fun listPosts(
+        @Query("limit") limit: Int,
+        @Query("category") category: String?,
+        @Query("before_created_at") beforeCreatedAt: String?,
+        @Query("before_id") beforeId: String?
+    ): Response<List<PostDto>>
+
+    @GET("admin/posts")
+    suspend fun listModeratedPosts(@Header("Authorization") authorization: String): Response<List<PostDto>>
+
+    @POST("admin/posts/{postId}/hide")
+    suspend fun hidePost(
+        @Path("postId") postId: String,
+        @Header("Authorization") authorization: String
+    ): Response<PostDto>
+
+    @POST("admin/posts/{postId}/restore")
+    suspend fun restorePost(
+        @Path("postId") postId: String,
+        @Header("Authorization") authorization: String
+    ): Response<PostDto>
 
     @GET("posts/{id}")
     suspend fun getPost(@Path("id") id: String): Response<PostDto>
@@ -74,7 +95,8 @@ data class PostDto(
     @SerializedName("author_id") val authorId: String? = null,
     @SerializedName("author_nickname") val authorNickname: String? = null,
     val likes: Int? = null,
-    @SerializedName("created_at") val createdAt: String? = null
+    @SerializedName("created_at") val createdAt: String? = null,
+    @SerializedName("is_hidden") val isHidden: Boolean? = null
 )
 
 data class CommentDto(

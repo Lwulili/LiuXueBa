@@ -60,3 +60,10 @@ def test_institution_search_returns_program_details_and_source(client, searchabl
     assert program["source_url"] == "https://example.com/program"
     assert program["verified_on"] == "2026-01-15"
     assert client.get(f"/institutions/{uuid4()}/programs").status_code == 404
+
+
+def test_institution_search_treats_wildcard_characters_as_text(client, searchable_university):
+    for keyword in ("Integration%Campus", "Integration_Campus"):
+        response = client.get("/institutions", params={"keyword": keyword})
+        assert response.status_code == 200
+        assert response.json() == []

@@ -25,13 +25,16 @@ class AuthViewModel(private val repository: AuthRepository) : ViewModel() {
     private var submissionJob: Job? = null
     private var requestVersion = 0
     private var restoreJob: Job? = null
+    private var profileJob: Job? = null
 
     fun restoreSession() {
         if (session != null || restoreJob?.isActive == true) return
         uiState = uiState.copy(isRestoringSession = true, notice = null)
         restoreJob = viewModelScope.launch {
             try {
-                session = repository.restoreSession()
+                val restored = repository.restoreSession()
+                ensureActive()
+                session = restored
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: AuthException) {
@@ -149,6 +152,8 @@ class AuthViewModel(private val repository: AuthRepository) : ViewModel() {
     fun logout() {
         restoreJob?.cancel()
         restoreJob = null
+        profileJob?.cancel()
+        profileJob = null
         repository.logout()
         reset()
         session = null
@@ -160,21 +165,26 @@ class AuthViewModel(private val repository: AuthRepository) : ViewModel() {
     }
 
     fun updateNickname(nickname: String) {
-        if (uiState.isUpdatingProfile || session == null) return
+        val original = session ?: return
+        if (uiState.isUpdatingProfile) return
         uiState = uiState.copy(isUpdatingProfile = true, profileError = null)
-        viewModelScope.launch {
+        profileJob = viewModelScope.launch {
             try {
                 val updated = repository.updateNickname(nickname)
-                val current = session
-                if (current != null) session = AuthSession(updated, current.accessToken, current.expiresInSeconds)
+                ensureActive()
+                if (session === original) {
+                    session = AuthSession(updated, original.accessToken, original.expiresInSeconds)
+                }
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: AuthException) {
-                uiState = uiState.copy(profileError = error.reason)
+                if (session === original) uiState = uiState.copy(profileError = error.reason)
             } catch (_: Exception) {
-                uiState = uiState.copy(profileError = AuthFailure.SERVICE_UNAVAILABLE)
+                if (session === original) uiState = uiState.copy(profileError = AuthFailure.SERVICE_UNAVAILABLE)
             } finally {
-                uiState = uiState.copy(isUpdatingProfile = false)
+                if (session?.accessToken == original.accessToken) {
+                    uiState = uiState.copy(isUpdatingProfile = false)
+                }
             }
         }
     }
